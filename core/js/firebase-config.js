@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Configuração Centralizada do Firebase Firestore (versao_v2.0)
+ * QG do Papai — Configuração Centralizada do Firebase Firestore (dev 3.0)
  *
  * Projeto: qgdopapai-com-br
  * SDK Modular Web v13.4.0 via ES Modules + Ponte global para o Hub Central e Módulos.

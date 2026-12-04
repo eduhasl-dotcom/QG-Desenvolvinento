@@ -1,5 +1,5 @@
 /* ==========================================================================
-   QG do Papai — Folha de Estilos Modular (Versão 2.0 · Mobile-First)
+   QG do Papai — Folha de Estilos Modular (dev 3.0 · Mobile-First)
    ========================================================================== */
 
 :root {
@@ -577,7 +577,7 @@ textarea {
 }
 
 /* ==========================================================================
-   3. Botão Flutuante "Versão 2.0" (Todas as páginas)
+   3. Botão Flutuante Global de Versão (dev 3.0 · Todas as páginas)
    ========================================================================== */
 .floating-version-btn {
   position: fixed;

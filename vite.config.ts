@@ -22,6 +22,7 @@ function copyDirRecursive(srcDir: string, destDir: string): void {
 
 export default defineConfig(() => {
   return {
+    base: './',
     plugins: [
       {
         name: 'copy-qgdopapai-static-root-files',

@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build versao_v2.1)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.0)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
