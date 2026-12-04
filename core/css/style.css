@@ -3938,3 +3938,104 @@ textarea {
   color: #0f172a;
 }
 
+/* ==========================================================================
+   10. Indicadores Reais de Status Firestore (Chat Admin & Validação)
+   ========================================================================== */
+.chat-db-status,
+.qa-sync-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+
+.chat-db-status__dot,
+.qa-sync-status__dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: #94a3b8;
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.22);
+}
+
+.chat-db-status__texts,
+.qa-sync-status__texts {
+  flex: 1 1 210px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat-db-status__texts strong,
+.qa-sync-status__texts strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.chat-db-status__detail,
+.qa-sync-status__detail {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.chat-db-status.is-online,
+.qa-sync-status.is-online {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.chat-db-status.is-online .chat-db-status__dot,
+.qa-sync-status.is-online .qa-sync-status__dot {
+  background: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.2);
+}
+
+.chat-db-status.is-online .chat-db-status__texts strong,
+.qa-sync-status.is-online .qa-sync-status__texts strong {
+  color: #166534;
+}
+
+.chat-db-status.is-offline,
+.qa-sync-status.is-offline {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.chat-db-status.is-offline .chat-db-status__dot,
+.qa-sync-status.is-offline .qa-sync-status__dot {
+  background: #dc2626;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.2);
+}
+
+.chat-db-status.is-offline .chat-db-status__texts strong,
+.qa-sync-status.is-offline .qa-sync-status__texts strong {
+  color: #991b1b;
+}
+
+.chat-db-status.is-checking,
+.qa-sync-status.is-checking,
+.qa-sync-status.is-saving {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.chat-db-status.is-checking .chat-db-status__dot,
+.qa-sync-status.is-checking .qa-sync-status__dot,
+.qa-sync-status.is-saving .qa-sync-status__dot {
+  background: #d97706;
+  box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.2);
+}

@@ -34,8 +34,8 @@
       status: 'active',
       defaultName: 'Família',
       participants: ['papai', 'miguel', 'sophia'],
-      participantsLabel: 'Papai, Miguel e Sophia',
-      visibleTo: ['papai', 'miguel', 'sophia'],
+      participantsLabel: 'Família no QG',
+      visibleTo: ['papai', 'miguel', 'sophia', 'outro'],
       invitedUserIds: [],
       approvedVisitorIds: [],
       joinRequests: [],
@@ -126,11 +126,19 @@
     history: new Set(),
     mediaMeta: new Set(),
     stickers: new Set(),
+    connection: new Set(),
   };
 
   let firestoreDb = null;
   let firestoreInitialized = false;
   let firestoreSnapshotsBound = false;
+  let connectionState = {
+    online: false,
+    status: 'checking',
+    label: 'Verificando banco...',
+    detail: '',
+    checkedAt: '',
+  };
 
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -223,6 +231,59 @@
     return fixed.concat(extras);
   }
 
+  function formatChatFirestoreError(err) {
+    if (!err) return 'Falha ao conectar ao Firestore.';
+    const code = String(err.code || '').toLowerCase();
+    const msg = String(err.message || err || '');
+    if (code.indexOf('permission-denied') !== -1 || msg.toLowerCase().indexOf('missing or insufficient permissions') !== -1) {
+      return 'Permissão negada no Firestore (publique o firestore.rules).';
+    }
+    if (code.indexOf('unavailable') !== -1 || code.indexOf('network') !== -1 || msg.toLowerCase().indexOf('offline') !== -1) {
+      return 'Sem conexão com o servidor do Firestore.';
+    }
+    if (code === 'firebase-unavailable') {
+      return msg || 'Bridge do Firebase não carregada.';
+    }
+    return msg || 'Erro desconhecido no Firestore.';
+  }
+
+  function updateConnectionState(nextOnline, status, label, detail) {
+    connectionState = {
+      online: Boolean(nextOnline),
+      status: status || (nextOnline ? 'online' : 'offline'),
+      label: label || (nextOnline ? 'Chat Online' : 'Chat Offline'),
+      detail: detail || '',
+      checkedAt: new Date().toISOString(),
+    };
+    notify('connection', connectionState);
+    return clone(connectionState);
+  }
+
+  function ensureBridgeReady(timeoutMs) {
+    const existing = global.QGFirestoreBridge || null;
+    if (existing) return Promise.resolve(existing);
+    if (typeof global.addEventListener !== 'function') {
+      return Promise.resolve(null);
+    }
+    const waitMs = typeof timeoutMs === 'number' ? timeoutMs : 2500;
+    return new Promise(function (resolve) {
+      let settled = false;
+      function finish(val) {
+        if (settled) return;
+        settled = true;
+        global.removeEventListener('qg:firebase-ready', onReady);
+        resolve(val || global.QGFirestoreBridge || null);
+      }
+      function onReady() {
+        finish(global.QGFirestoreBridge || null);
+      }
+      global.addEventListener('qg:firebase-ready', onReady);
+      setTimeout(function () {
+        finish(global.QGFirestoreBridge || null);
+      }, waitMs);
+    });
+  }
+
   function initFirestoreIfReady() {
     if (firestoreInitialized) return firestoreDb;
     const bridge = global.QGFirestoreBridge;
@@ -238,6 +299,7 @@
       return firestoreDb;
     } catch (err) {
       console.warn('[QGChatRepository] Falha ao iniciar Firestore, mantendo modo local:', err);
+      updateConnectionState(false, 'offline', 'Chat Offline', formatChatFirestoreError(err));
       return null;
     }
   }
@@ -245,8 +307,31 @@
   async function safeFirestoreWrite(fn, label) {
     try {
       await fn();
+      updateConnectionState(true, 'online', 'Chat Online', 'Conectado ao Firestore');
     } catch (err) {
+      updateConnectionState(false, 'offline', 'Chat Offline', formatChatFirestoreError(err));
       console.warn('[QGChatRepository] Aviso ao sincronizar ' + (label || 'Firestore') + ' (modo local mantido):', err);
+    }
+  }
+
+  async function strictFirestoreWrite(fn, label) {
+    const bridge = await ensureBridgeReady(2500);
+    if (!bridge) {
+      const noDb = new Error('Firestore não inicializado nesta página.');
+      noDb.code = 'firebase-unavailable';
+      updateConnectionState(false, 'offline', 'Chat Offline', formatChatFirestoreError(noDb));
+      throw noDb;
+    }
+    try {
+      await fn(bridge);
+      updateConnectionState(true, 'online', 'Chat Online', 'Conectado ao Firestore');
+    } catch (err) {
+      const msg = formatChatFirestoreError(err);
+      updateConnectionState(false, 'offline', 'Chat Offline', msg);
+      const wrapped = new Error('Falha ao ' + (label || 'gravar no Firestore') + ': ' + msg);
+      wrapped.savedLocally = true;
+      wrapped.firestoreCode = err && err.code ? err.code : '';
+      throw wrapped;
     }
   }
 
@@ -270,6 +355,7 @@
         await batch2.commit();
       }
     } catch (err) {
+      updateConnectionState(false, 'offline', 'Chat Offline', formatChatFirestoreError(err));
       console.warn('[QGChatRepository] Aviso ao inicializar coleções do chat:', err);
     }
   }
@@ -288,8 +374,10 @@
         const merged = mergeFixedRooms(list);
         safeWrite(LOCAL_KEYS.ROOMS, merged);
         notify('rooms', merged);
+        updateConnectionState(true, 'online', 'Chat Online', 'Conectado ao Firestore');
       },
       function (err) {
+        updateConnectionState(false, 'offline', 'Chat Offline', formatChatFirestoreError(err));
         console.warn('[QGChatRepository] Snapshot chat_salas:', err);
       }
     );
@@ -304,8 +392,10 @@
           });
           safeWrite(LOCAL_KEYS.MESSAGES, list);
           notify('messages', list);
+          updateConnectionState(true, 'online', 'Chat Online', 'Conectado ao Firestore');
         },
         function (err) {
+          updateConnectionState(false, 'offline', 'Chat Offline', formatChatFirestoreError(err));
           console.warn('[QGChatRepository] Snapshot chat_mensagens:', err);
         }
       );
@@ -437,6 +527,32 @@
   const QGChatRepository = {
     isFirestoreActive: function () {
       return Boolean(initFirestoreIfReady());
+    },
+
+    getConnectionState: function () {
+      return clone(connectionState);
+    },
+
+    async checkFirestoreConnection() {
+      const cols = getCollectionNames();
+      const db = initFirestoreIfReady() || (await ensureBridgeReady(2500));
+      if (!db) {
+        return updateConnectionState(false, 'offline', 'Chat Offline', 'Bridge do Firebase não inicializada.');
+      }
+      try {
+        initFirestoreIfReady();
+        await db.collection(cols.rooms).limit(1).get();
+        return updateConnectionState(true, 'online', 'Chat Online', 'Conectado ao Firestore');
+      } catch (err) {
+        return updateConnectionState(false, 'offline', 'Chat Offline', formatChatFirestoreError(err));
+      }
+    },
+
+    subscribeConnectionStatus: function (cb) {
+      listeners.connection.add(cb);
+      cb(clone(connectionState));
+      this.checkFirestoreConnection();
+      return function () { listeners.connection.delete(cb); };
     },
 
     getCollectionNames: getCollectionNames,
@@ -606,12 +722,9 @@
       safeWrite(LOCAL_KEYS.ROOMS, rooms);
       notify('rooms', rooms);
 
-      const db = initFirestoreIfReady();
-      if (db) {
-        await safeFirestoreWrite(function () {
-          return db.collection(getCollectionNames().rooms).doc(newRoom.id).set(newRoom);
-        }, 'criar sala');
-      }
+      await strictFirestoreWrite(function (db) {
+        return db.collection(getCollectionNames().rooms).doc(newRoom.id).set(newRoom);
+      }, 'criar sala no Firestore');
       return clone(newRoom);
     },
 
@@ -645,12 +758,9 @@
       safeWrite(LOCAL_KEYS.ROOMS, next);
       notify('rooms', next);
 
-      const db = initFirestoreIfReady();
-      if (db) {
-        await safeFirestoreWrite(function () {
-          return db.collection(getCollectionNames().rooms).doc(roomId).delete();
-        }, 'excluir sala');
-      }
+      await strictFirestoreWrite(function (db) {
+        return db.collection(getCollectionNames().rooms).doc(roomId).delete();
+      }, 'excluir sala no Firestore');
       return true;
     },
 
@@ -755,34 +865,25 @@
       const room = rooms.find(function (r) { return r.id === roomId; });
       const msgId = generateId('msg');
       const nowIso = new Date().toISOString();
-      const db = initFirestoreIfReady();
       const cols = getCollectionNames();
 
-      // Garante que apenas URLs leves e metadados vão para o Firestore
-      let safeMediaUrl = msgInput.mediaUrl || '';
-      if (db && safeMediaUrl.indexOf('data:') === 0) {
-        const refPath = './uploads/chat/' + msgId + (msgInput.type === 'video' ? '.mp4' : '.jpg');
-        savePreviewCache(refPath, safeMediaUrl);
-        safeMediaUrl = refPath;
-      }
-
-      let safeAudioUrl = msgInput.audioUrl || '';
-      let isSimAudio = Boolean(msgInput.isSimulatedAudio);
-      if (db && safeAudioUrl.indexOf('data:') === 0) {
-        isSimAudio = true;
-        safeAudioUrl = '';
-      }
+      const rawMediaUrl = String(msgInput.mediaUrl || '');
+      const rawAudioUrl = String(msgInput.audioUrl || '');
+      const isSimAudio = Boolean(msgInput.isSimulatedAudio);
+      const isHeavyLocalMedia = rawMediaUrl.indexOf('data:') === 0 || rawMediaUrl.indexOf('blob:') === 0;
+      const isHeavyLocalAudio = rawAudioUrl.indexOf('data:') === 0 || rawAudioUrl.indexOf('blob:') === 0;
 
       const safeSticker = msgInput.sticker
         ? Object.assign({}, msgInput.sticker, {
             imageUrl:
-              db && msgInput.sticker.imageUrl && msgInput.sticker.imageUrl.indexOf('data:') === 0
+              msgInput.sticker.imageUrl && msgInput.sticker.imageUrl.indexOf('data:') === 0
                 ? ''
                 : msgInput.sticker.imageUrl || '',
           })
         : null;
 
-      const payload = {
+      // Payload completo local (mantém áudio/mídia leve reproduzível mesmo sem servidor PHP)
+      const localPayload = {
         id: msgId,
         roomId: roomId,
         roomTitle: room ? room.defaultName : 'Chat',
@@ -794,35 +895,40 @@
         type: msgInput.type || 'text',
         text: msgInput.text || '',
         sticker: safeSticker,
-        mediaUrl: safeMediaUrl,
+        mediaUrl: rawMediaUrl,
         mediaLabel: msgInput.mediaLabel || '',
-        audioUrl: safeAudioUrl,
+        audioUrl: rawAudioUrl,
         audioDurationSec: msgInput.audioDurationSec || 0,
         isSimulatedAudio: isSimAudio,
         isLocalVideoFallback: Boolean(msgInput.isLocalVideoFallback),
+        uploadFallbackLocal: Boolean(msgInput.uploadFallbackLocal || isHeavyLocalMedia || isHeavyLocalAudio),
         hiddenForUserIds: [],
         createdAt: nowIso,
       };
 
       const messages = safeRead(LOCAL_KEYS.MESSAGES, []);
-      messages.push(payload);
+      messages.push(localPayload);
       safeWrite(LOCAL_KEYS.MESSAGES, messages);
       notify('messages', messages);
 
-      if (db) {
-        await safeFirestoreWrite(function () {
-          return db.collection(cols.messages).doc(payload.id).set(payload);
-        }, 'enviar mensagem');
-      }
+      // Payload leve para o Firestore: zero Base64/blob pesado no banco (apenas URLs relativas/metadados)
+      const cloudPayload = Object.assign({}, localPayload, {
+        mediaUrl: isHeavyLocalMedia ? '' : rawMediaUrl,
+        audioUrl: isHeavyLocalAudio ? '' : rawAudioUrl,
+      });
+
+      await strictFirestoreWrite(function (db) {
+        return db.collection(cols.messages).doc(cloudPayload.id).set(cloudPayload);
+      }, 'enviar mensagem no Firestore');
 
       if (room && !room.isActive) {
         await this.updateRoom(room.id, { isActive: true });
       }
 
-      if (payload.type === 'image' || payload.type === 'video') {
+      if (localPayload.type === 'image' || localPayload.type === 'video') {
         const participantIds = room && Array.isArray(room.participants) ? room.participants.slice() : [];
-        if (payload.senderId && participantIds.indexOf(payload.senderId) === -1) {
-          participantIds.push(payload.senderId);
+        if (localPayload.senderId && participantIds.indexOf(localPayload.senderId) === -1) {
+          participantIds.push(localPayload.senderId);
         }
         const mediaRecord = {
           id: 'med_' + msgId,
@@ -830,13 +936,13 @@
           roomId: roomId,
           roomTitle: room ? room.defaultName : 'Chat',
           isFixedRoom: Boolean(room && room.isFixed),
-          senderId: payload.senderId,
-          senderName: payload.senderName,
+          senderId: localPayload.senderId,
+          senderName: localPayload.senderName,
           participantIds: participantIds,
-          type: payload.type,
-          url: payload.mediaUrl,
-          label: payload.mediaLabel || (payload.type === 'video' ? 'Vídeo no chat' : 'Foto no chat'),
-          isLocalVideoFallback: payload.isLocalVideoFallback,
+          type: localPayload.type,
+          url: localPayload.mediaUrl,
+          label: localPayload.mediaLabel || (localPayload.type === 'video' ? 'Vídeo no chat' : 'Foto no chat'),
+          isLocalVideoFallback: localPayload.isLocalVideoFallback,
           hiddenForUserIds: [],
           createdAt: nowIso,
         };
@@ -845,14 +951,18 @@
         safeWrite(LOCAL_KEYS.MEDIA_META, mediaList);
         notify('mediaMeta', mediaList);
 
-        if (db) {
+        const cloudMediaRecord = Object.assign({}, mediaRecord, {
+          url: isHeavyLocalMedia ? '' : localPayload.mediaUrl,
+        });
+        if (cloudMediaRecord.url) {
           await safeFirestoreWrite(function () {
-            return db.collection(cols.mediaMeta).doc(mediaRecord.id).set(mediaRecord);
+            const db = initFirestoreIfReady();
+            return db ? db.collection(cols.mediaMeta).doc(cloudMediaRecord.id).set(cloudMediaRecord) : Promise.resolve();
           }, 'salvar metadado de mídia');
         }
       }
 
-      return clone(payload);
+      return clone(localPayload);
     },
 
     async getStickersAndEmojis() {
@@ -862,7 +972,6 @@
     },
 
     async addStickerOrEmoji(item) {
-      const db = initFirestoreIfReady();
       const cols = getCollectionNames();
       const record = {
         id: item.id || generateId('stk'),
@@ -877,7 +986,7 @@
         createdAt: new Date().toISOString(),
       };
 
-      if (db && record.imageUrl.indexOf('data:') === 0) {
+      if (record.imageUrl.indexOf('data:') === 0) {
         const refPath = './uploads/padrao/' + record.id + '.png';
         savePreviewCache(refPath, record.imageUrl);
         record.imageUrl = refPath;
@@ -888,11 +997,9 @@
       safeWrite(LOCAL_KEYS.STICKERS, list);
       notify('stickers', list);
 
-      if (db) {
-        await safeFirestoreWrite(function () {
-          return db.collection(cols.stickers).doc(record.id).set(record);
-        }, 'salvar figurinha/emoji');
-      }
+      await strictFirestoreWrite(function (db) {
+        return db.collection(cols.stickers).doc(record.id).set(record);
+      }, 'salvar figurinha/emoji no Firestore');
       return clone(record);
     },
 
@@ -902,12 +1009,9 @@
       safeWrite(LOCAL_KEYS.STICKERS, next);
       notify('stickers', next);
 
-      const db = initFirestoreIfReady();
-      if (db) {
-        await safeFirestoreWrite(function () {
-          return db.collection(getCollectionNames().stickers).doc(id).delete();
-        }, 'excluir figurinha/emoji');
-      }
+      await strictFirestoreWrite(function (db) {
+        return db.collection(getCollectionNames().stickers).doc(id).delete();
+      }, 'excluir figurinha/emoji no Firestore');
       return true;
     },
 
@@ -915,6 +1019,61 @@
       ensureLocalSeeds();
       initFirestoreIfReady();
       return safeRead(LOCAL_KEYS.HISTORY, []);
+    },
+
+    async saveChatAudioFile(blob, senderId) {
+      if (!blob || blob.size === 0) {
+        throw new Error('Áudio vazio.');
+      }
+      const mime = String(blob.type || 'audio/webm').split(';')[0];
+      const ext = mime.indexOf('mp4') !== -1 || mime.indexOf('m4a') !== -1
+        ? 'm4a'
+        : mime.indexOf('ogg') !== -1
+        ? 'ogg'
+        : mime.indexOf('mpeg') !== -1 || mime.indexOf('mp3') !== -1
+        ? 'mp3'
+        : mime.indexOf('wav') !== -1
+        ? 'wav'
+        : 'webm';
+
+      try {
+        const formData = new FormData();
+        formData.append('file', blob, 'audio_' + Date.now() + '.' + ext);
+        formData.append('scope', 'usuarios');
+        formData.append('mediaKind', 'audio');
+        formData.append('userId', slugify(senderId || 'chat') || 'chat');
+        const res = await fetch(resolveUploadEndpoint(), {
+          method: 'POST',
+          body: formData,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.indexOf('application/json') !== -1) {
+          const uploaded = await res.json();
+          if (uploaded && uploaded.ok && uploaded.url) {
+            return {
+              url: uploaded.url,
+              uploadFallbackLocal: false,
+            };
+          }
+          if (uploaded && uploaded.error) {
+            throw new Error(uploaded.error);
+          }
+        }
+      } catch (err) {
+        if (err && err.message && err.message.indexOf('Formato') !== -1) {
+          throw err;
+        }
+      }
+
+      if (blob.size <= 350 * 1024) {
+        const dataUrl = await readBlobAsDataUrl(blob);
+        return {
+          url: dataUrl,
+          uploadFallbackLocal: true,
+        };
+      }
+      throw new Error('Servidor de upload PHP indisponível para salvar áudios maiores.');
     },
 
     async saveChatMediaPreview(file, senderId) {
@@ -925,43 +1084,62 @@
         throw new Error('Selecione uma imagem ou vídeo válido.');
       }
 
-      if (isImage) {
-        try {
-          const formData = new FormData();
-          formData.append('file', file);
-          formData.append('scope', 'usuarios');
-          formData.append('userId', slugify(senderId || 'chat') || 'chat');
-          const res = await fetch(resolveUploadEndpoint(), {
-            method: 'POST',
-            body: formData,
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-          });
-          const ct = res.headers.get('content-type') || '';
-          if (res.ok && ct.indexOf('application/json') !== -1) {
-            const uploaded = await res.json();
-            if (uploaded && uploaded.ok && uploaded.url) {
-              return { type: 'image', url: uploaded.url, isLocalVideoFallback: false, label: file.name || 'Foto' };
-            }
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('scope', 'usuarios');
+        formData.append('mediaKind', isVideo ? 'video' : 'image');
+        formData.append('userId', slugify(senderId || 'chat') || 'chat');
+        const res = await fetch(resolveUploadEndpoint(), {
+          method: 'POST',
+          body: formData,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.indexOf('application/json') !== -1) {
+          const uploaded = await res.json();
+          if (uploaded && uploaded.ok && uploaded.url) {
+            return {
+              type: isVideo ? 'video' : 'image',
+              url: uploaded.url,
+              isLocalVideoFallback: false,
+              uploadFallbackLocal: false,
+              label: file.name || (isVideo ? 'Vídeo' : 'Foto'),
+            };
           }
-        } catch (err) {
-          // Segue para preview local leve
+          if (uploaded && uploaded.error) {
+            throw new Error(uploaded.error);
+          }
         }
-        const dataUrl = await compressChatImage(file);
-        return { type: 'image', url: dataUrl, isLocalVideoFallback: false, label: file.name || 'Foto' };
+      } catch (err) {
+        if (err && err.message && (err.message.indexOf('Formato') !== -1 || err.message.indexOf('excede') !== -1)) {
+          throw err;
+        }
       }
 
-      if (file.size <= 420 * 1024 && !initFirestoreIfReady()) {
+      if (isImage) {
+        const dataUrl = await compressChatImage(file, 560, 0.72);
+        return {
+          type: 'image',
+          url: dataUrl,
+          isLocalVideoFallback: false,
+          uploadFallbackLocal: true,
+          label: file.name || 'Foto',
+        };
+      }
+
+      if (file.size <= 450 * 1024) {
         const videoDataUrl = await readBlobAsDataUrl(file);
-        return { type: 'video', url: videoDataUrl, isLocalVideoFallback: false, label: file.name || 'Vídeo' };
+        return {
+          type: 'video',
+          url: videoDataUrl,
+          isLocalVideoFallback: false,
+          uploadFallbackLocal: true,
+          label: file.name || 'Vídeo',
+        };
       }
 
-      const objectUrl = URL.createObjectURL(file);
-      return {
-        type: 'video',
-        url: objectUrl,
-        isLocalVideoFallback: true,
-        label: file.name || 'Vídeo local',
-      };
+      throw new Error('Para enviar vídeos maiores entre dispositivos, é necessário o upload.php ativo no servidor PHP.');
     },
 
     subscribeRooms: function (cb) {

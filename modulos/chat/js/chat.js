@@ -164,6 +164,14 @@
     let selectedRoomId = urlParams.get('room') || '';
 
     let contract = await perms.resolveSessionContract(hubService);
+    if (!contract && typeof global.addEventListener === 'function') {
+      global.addEventListener('qg:firebase-ready', async function () {
+        if (!contract) {
+          contract = await perms.resolveSessionContract(hubService);
+          if (contract) renderChatWorkspace();
+        }
+      });
+    }
     let allRooms = [];
     let allMessages = [];
     let allStickers = [];
@@ -293,15 +301,19 @@
             btn.addEventListener('click', async function () {
               const room = getCurrentRoom();
               if (!room || !contract) return;
-              await repo.sendMessage(room.id, {
-                senderId: contract.id,
-                senderName: contract.nome,
-                senderSex: contract.sexo,
-                senderAvatarUrl: contract.avatarUrl || '',
-                type: 'sticker',
-                sticker: stk,
-              });
-              if (pickerDrawerEl) pickerDrawerEl.hidden = true;
+              try {
+                await repo.sendMessage(room.id, {
+                  senderId: contract.id,
+                  senderName: contract.nome,
+                  senderSex: contract.sexo,
+                  senderAvatarUrl: contract.avatarUrl || '',
+                  type: 'sticker',
+                  sticker: stk,
+                });
+                if (pickerDrawerEl) pickerDrawerEl.hidden = true;
+              } catch (err) {
+                showToast((err && err.message) || 'Erro ao enviar figurinha no Firestore.', 'error');
+              }
             });
 
             stickersGridEl.appendChild(btn);
@@ -467,6 +479,11 @@
             audioEl.controls = true;
             audioEl.src = safeAudio;
             bubble.appendChild(audioEl);
+          } else if (msg.uploadFallbackLocal && !safeAudio) {
+            const note = document.createElement('p');
+            note.className = 'chat-bubble__text';
+            note.textContent = '🎤 Áudio gravado apenas no dispositivo de origem (' + formatMmSs(msg.audioDurationSec || 1) + ')';
+            bubble.appendChild(note);
           } else {
             const durSec = Math.max(1, Number(msg.audioDurationSec) || 3);
             const player = document.createElement('div');
@@ -810,11 +827,16 @@
           mediaUrl: media.url,
           mediaLabel: media.label,
           isLocalVideoFallback: media.isLocalVideoFallback,
+          uploadFallbackLocal: media.uploadFallbackLocal,
         });
         if (mediaSheetEl) mediaSheetEl.hidden = true;
-        showToast(media.type === 'video' ? 'Vídeo enviado no chat!' : 'Foto enviada no chat!', 'success');
+        if (media.uploadFallbackLocal) {
+          showToast('Enviado localmente (upload.php indisponível neste ambiente).', 'success');
+        } else {
+          showToast(media.type === 'video' ? 'Vídeo enviado no chat!' : 'Foto enviada no chat!', 'success');
+        }
       } catch (err) {
-        showToast(err.message || 'Erro ao enviar mídia.', 'error');
+        showToast((err && err.message) || 'Erro ao enviar mídia.', 'error');
       } finally {
         inputEl.value = '';
       }
@@ -904,15 +926,10 @@
             try { recorderRef.stop(); } catch (err) { resolve(); }
           });
 
-          if (audioChunks.length > 0 && !repo.isFirestoreActive()) {
+          if (audioChunks.length > 0) {
             try {
               const blob = new Blob(audioChunks, { type: recorderRef.mimeType || 'audio/webm' });
-              const audioDataUrl = await new Promise(function (resolve, reject) {
-                const reader = new FileReader();
-                reader.onload = function () { resolve(String(reader.result || '')); };
-                reader.onerror = function () { reject(new Error('Erro áudio')); };
-                reader.readAsDataURL(blob);
-              });
+              const uploadedAudio = await repo.saveChatAudioFile(blob, contract.id);
               stopRecordingResources();
               await repo.sendMessage(room.id, {
                 senderId: contract.id,
@@ -920,26 +937,40 @@
                 senderSex: contract.sexo,
                 senderAvatarUrl: contract.avatarUrl || '',
                 type: 'audio',
-                audioUrl: audioDataUrl,
+                audioUrl: uploadedAudio.url,
                 audioDurationSec: durationSec,
                 isSimulatedAudio: false,
+                uploadFallbackLocal: uploadedAudio.uploadFallbackLocal,
               });
+              if (uploadedAudio.uploadFallbackLocal) {
+                showToast('Áudio enviado localmente (upload.php indisponível neste ambiente).', 'success');
+              } else {
+                showToast('Áudio enviado no chat!', 'success');
+              }
               return;
-            } catch (err) {}
+            } catch (err) {
+              stopRecordingResources();
+              showToast((err && err.message) || 'Erro ao enviar áudio gravado.', 'error');
+              return;
+            }
           }
         }
 
         stopRecordingResources();
-        await repo.sendMessage(room.id, {
-          senderId: contract.id,
-          senderName: contract.nome,
-          senderSex: contract.sexo,
-          senderAvatarUrl: contract.avatarUrl || '',
-          type: 'audio',
-          audioUrl: '',
-          audioDurationSec: durationSec,
-          isSimulatedAudio: true,
-        });
+        try {
+          await repo.sendMessage(room.id, {
+            senderId: contract.id,
+            senderName: contract.nome,
+            senderSex: contract.sexo,
+            senderAvatarUrl: contract.avatarUrl || '',
+            type: 'audio',
+            audioUrl: '',
+            audioDurationSec: durationSec,
+            isSimulatedAudio: true,
+          });
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao enviar áudio no Firestore.', 'error');
+        }
       });
     }
 
@@ -950,15 +981,19 @@
         if (!room || !contract || !textInput) return;
         const txt = textInput.value.trim();
         if (!txt) return;
-        textInput.value = '';
-        await repo.sendMessage(room.id, {
-          senderId: contract.id,
-          senderName: contract.nome,
-          senderSex: contract.sexo,
-          senderAvatarUrl: contract.avatarUrl || '',
-          type: 'text',
-          text: txt,
-        });
+        try {
+          await repo.sendMessage(room.id, {
+            senderId: contract.id,
+            senderName: contract.nome,
+            senderSex: contract.sexo,
+            senderAvatarUrl: contract.avatarUrl || '',
+            type: 'text',
+            text: txt,
+          });
+          textInput.value = '';
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao enviar mensagem no Firestore.', 'error');
+        }
       });
     }
 

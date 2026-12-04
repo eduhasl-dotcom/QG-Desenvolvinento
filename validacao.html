@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Validação dev 3.3 — QG do Papai</title>
+    <title>Validação dev 3.4 — QG do Papai</title>
     <meta
       name="description"
       content="Checklist modular em sanfonas independentes por área funcional, auditoria técnica do programador e gerador de log de correções do QG do Papai."
@@ -15,10 +15,10 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.3" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.3"></script>
-    <script src="core/js/firebase-service.js?v=dev3.3" defer></script>
-    <script src="core/js/app.js?v=dev3.3" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev3.4" />
+    <script type="module" src="core/js/firebase-config.js?v=dev3.4"></script>
+    <script src="core/js/firebase-service.js?v=dev3.4" defer></script>
+    <script src="core/js/app.js?v=dev3.4" defer></script>
   </head>
   <body data-page="validation">
     <main class="page-shell">
@@ -30,7 +30,7 @@
           </svg>
           Voltar para o QG (Index)
         </a>
-        <h1 class="inner-topbar__title">Validação · dev 3.3</h1>
+        <h1 class="inner-topbar__title">Validação · dev 3.4</h1>
         <img
           src="assets/imagens/logo-vertical.png"
           alt="QG do Papai"
@@ -54,7 +54,27 @@
         </div>
       </section>
 
-      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.3 no topo, Versão 2.0 e Versão 1.0 congelada) -->
+      <!-- Status real da sincronização com o Firestore -->
+      <section
+        id="qa-sync-status"
+        class="qa-sync-status is-checking"
+        role="status"
+        aria-live="polite"
+        aria-label="Status de conexão com o Firestore"
+      >
+        <span class="qa-sync-status__dot" aria-hidden="true"></span>
+        <div class="qa-sync-status__texts">
+          <strong id="qa-sync-status-title">Verificando conexão com o Firestore...</strong>
+          <span id="qa-sync-status-detail" class="qa-sync-status__detail">
+            Testando leitura e gravação em logs_validacao...
+          </span>
+        </div>
+        <button type="button" id="btn-recheck-qa-db" class="btn btn--secondary btn--sm tactile">
+          Testar banco
+        </button>
+      </section>
+
+      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.4 no topo, Versão 2.0 e Versão 1.0 congelada) -->
       <section
         id="qa-accordion-container"
         class="qa-accordion-stack"
@@ -107,7 +127,7 @@
             <div>
               <h2 class="qa-version-header__title">Auditoria do Programador (AI Studio)</h2>
               <p class="qa-version-header__sub">
-                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 04/12/2026 (dev 3.3)
+                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 04/12/2026 (dev 3.4)
               </p>
             </div>
             <div class="qa-version-header__right">
@@ -139,102 +159,70 @@
               <!-- 1. Implementado e funcionando -->
               <section class="qa-audit-card qa-audit-card--ok" aria-labelledby="audit-ok-title">
                 <h3 id="audit-ok-title" class="qa-audit-card__title">
-                  1. O que já está implementado e funcionando no código
+                  1. O que já está implementado e funcionando no código (dev 3.4)
                 </h3>
                 <ul class="qa-audit-list">
                   <li>
-                    <strong>Hub Central e Chat separados com caminhos relativos:</strong>
-                    <code>index.html</code>, <code>lobby.html</code>, <code>papai.html</code>,
-                    <code>usuario.html</code>, <code>validacao.html</code>, núcleo <code>core/</code>
-                    e módulo isolado <code>modulos/chat/</code> funcionam em hospedagem estática/PHP
-                    e no build Vite (<code>base: './'</code>).
+                    <strong>Gravação real e confirmatória com Firestore + <code>firestore.rules</code>:</strong>
+                    <code>core/js/firebase-config.js</code> registra todas as coleções (<code>qg_config</code>,
+                    <code>usuarios</code>, <code>patentes</code>, <code>salas_chat</code>,
+                    <code>mensagens_chat</code>, <code>figurinhas_emojis</code>,
+                    <code>galeria_midias</code>, <code>logs_validacao</code>, <code>logs</code> e
+                    coleções do chat). Em <code>firebase-service.js</code> e <code>app.js</code>,
+                    cadastro/edição de usuários, aprovação, patentes, módulos e
+                    <code>validacao.html</code> aguardam (<code>await</code>) a gravação real na nuvem e
+                    mostram erro explícito na tela se o Firestore recusar (sem falso positivo).
                   </li>
                   <li>
-                    <strong>Ponte Firebase Firestore inicializada:</strong>
-                    <code>core/js/firebase-config.js</code> conecta o SDK Web v13.4.0 ao projeto
-                    <code>qgdopapai-com-br</code> e expõe <code>window.QGFirestoreBridge</code> com
-                    cache local em <code>localStorage</code>.
+                    <strong>Prevenção de duplicidades e sobrescrita no cadastro:</strong>
+                    <code>papai-user-form</code> e <code>addUser</code> bloqueiam criação silenciosa em
+                    cima de <code>miguel</code> ou <code>sophia</code> já existentes (orientando usar
+                    "Editar") e rejeitam <code>username</code> repetido.
                   </li>
                   <li>
-                    <strong>Patentes, 10 permissões granulares e Exceções:</strong>
-                    <code>core/js/firebase-service.js</code> e <code>core/js/app.js</code> gerenciam
-                    patentes padrão/personalizadas, "Forçar Salvar", "Salvar com Exceções" (com modal
-                    de revisão), aprovações pendentes no topo, convites (<code>MIG-xxxx</code> /
-                    <code>SOP-xxxx</code>) e senha Brawl Stars.
+                    <strong>Indicador ao vivo "Chat Online / Chat Offline" no Admin:</strong>
+                    <code>papai.html</code> exibe na seção <em>Chat, Salas &amp; Figurinhas</em> o status real
+                    da conexão do Chat com o Firestore (bolinha verde para <strong>Chat Online</strong> ou
+                    vermelha para <strong>Chat Offline</strong> com o motivo e botão "Testar conexão").
                   </li>
                   <li>
-                    <strong>Layout Mobile-First e Painel de Módulos:</strong>
-                    Google Meet em 1º lugar ao lado do Chat com gaveta expansível em cascata, Lobby
-                    limpo sem blocos extras e painel no Admin para estágio e ativação dos 5 módulos
-                    (<code>Jogos</code>, <code>Financeiro</code>, <code>Atividades Escolares</code>,
-                    <code>Tarefas Diárias</code> e <code>Rotinas</code>).
+                    <strong>Sessão persistente no Chat e usuários extras na sala Família:</strong>
+                    <code>chat-permissions.js</code> e <code>firebase-service.js</code> espelham a sessão em
+                    <code>sessionStorage</code> + <code>localStorage</code>, aceitam parâmetro
+                    <code>?uid=</code> nos links e atualizam o perfil ao vivo pelo Firestore; usuários com
+                    <code>profileKind: 'outro'</code> e permissão de chat veem e participam da sala
+                    <code>sala_familia</code>.
                   </li>
                   <li>
-                    <strong>Endpoints PHP e Deploy FTP:</strong>
-                    <code>upload.php</code> valida MIME real de imagens (JPG/PNG/WEBP até 5MB) em
-                    <code>./uploads/</code>; <code>core/php/salvar-log.php</code> grava arquivos
-                    <code>.txt</code> em <code>./assets/logs/</code>; e
-                    <code>.github/workflows/deploy-ftp.yml</code> prepara <code>_deploy_stage</code>
-                    limpo sem <code>.gitkeep</code> com FTPS e fallback FTP.
+                    <strong>Upload real de foto, áudio gravado e vídeo curto via <code>upload.php</code>:</strong>
+                    <code>modulos/chat/js/chat.js</code> não bloqueia mais áudio real quando o Firestore está
+                    ativo; <code>upload.php</code> aceita imagens (&le;5MB), áudio gravado (&le;5MB) e
+                    vídeos curtos (&le;12MB) em <code>./uploads/</code> retornando URLs relativas leves, com
+                    fallback seguro quando não há servidor PHP.
                   </li>
                 </ul>
               </section>
 
-              <!-- 2. Incompleto, desconectado ou falhando -->
+              <!-- 2. Pontos de atenção e verificação externa -->
               <section class="qa-audit-card qa-audit-card--warn" aria-labelledby="audit-warn-title">
                 <h3 id="audit-warn-title" class="qa-audit-card__title">
-                  2. O que está incompleto, desconectado ou falhando hoje (por que Chat e Usuários falham)
+                  2. Pontos que dependem de configuração externa ou ambiente sem PHP
                 </h3>
                 <ul class="qa-audit-list">
                   <li>
-                    <strong>Cadastro/criação de usuários sem confirmação real do Firestore (<code>firebase-service.js</code> e <code>app.js</code>):</strong>
-                    <code>addUser</code> e <code>updateUser</code> gravam primeiro no
-                    <code>localStorage</code>, exibem toast de sucesso imediato e disparam
-                    <code>syncDocToFirestore</code> sem <code>await</code> (erros como
-                    <code>permission-denied</code> viram apenas <code>console.warn</code>). Assim, o
-                    painel diz que salvou mesmo quando o Firestore recusa a gravação e outros aparelhos
-                    não recebem o novo usuário.
+                    <strong>Publicação de <code>firestore.rules</code> no Console do Firebase:</strong>
+                    o arquivo <code>/firestore.rules</code> foi versionado no repositório com todas as
+                    coleções do QG e do Chat, mas precisa estar publicado em
+                    <em>Firebase Console &rarr; Firestore Database &rarr; Rules</em> no projeto
+                    <code>qgdopapai-com-br</code>. Enquanto regras bloquearem ou expirarem, os indicadores
+                    da Admin e da <code>validacao.html</code> mostrarão <strong>Chat Offline / erro de permissão</strong>.
                   </li>
                   <li>
-                    <strong>Conflito de presets e duplicidade silenciosa em <code>papai-user-form</code> (<code>app.js</code>):</strong>
-                    ao escolher preset <code>miguel</code> ou <code>sophia</code> já existente, o
-                    formulário atualiza o registro antigo em vez de criar um novo; no tipo
-                    <code>outro</code> não há bloqueio de <code>username</code> duplicado nem
-                    <code>try/catch</code> exibindo falha remota na tela. Além disso,
-                    <code>core/js/firebase-config.js</code> omite <code>patentes</code>,
-                    <code>salas_chat</code>, <code>mensagens_chat</code>,
-                    <code>figurinhas_emojis</code> e <code>galeria_midias</code> em
-                    <code>HUB_COLLECTIONS</code>, e não há arquivo <code>firestore.rules</code>
-                    versionado no repositório.
-                  </li>
-                  <li>
-                    <strong>Chat com coleções desconectadas entre Hub e Módulo Isolado:</strong>
-                    <code>firebase-service.js</code> usa <code>salas_chat</code> /
-                    <code>mensagens_chat</code> apenas no <code>localStorage</code> (sem
-                    <code>onSnapshot</code> nem gravação no Firestore), enquanto
-                    <code>modulos/chat/js/chat-firebase.js</code> usa <code>chat_salas</code> /
-                    <code>chat_mensagens</code> / <code>chat_midias_meta</code>. A moderação de mídia
-                    do Admin (<code>deleteMediaEverywhere</code> /
-                    <code>toggleHideMediaForUser</code>) altera só o <code>localStorage</code> e não
-                    atualiza o Firestore.
-                  </li>
-                  <li>
-                    <strong>Sessão frágil no Chat e salas ocultas para usuários extras:</strong>
-                    <code>modulos/chat/js/chat.js</code> lê a sessão apenas do
-                    <code>sessionStorage</code> da aba atual; abrir em nova aba ou antes da
-                    sincronização do Firestore exibe "Entre no QG para abrir o Chat". E em
-                    <code>chat-permissions.js</code>, as 3 salas fixas aceitam somente
-                    <code>papai</code>, <code>miguel</code> e <code>sophia</code> — usuários extras
-                    (<code>profileKind: 'outro'</code>) não enxergam nem a sala <code>Família</code>.
-                  </li>
-                  <li>
-                    <strong>Áudio real bloqueado com Firebase ativo e vídeos presos ao navegador local:</strong>
-                    em <code>modulos/chat/js/chat.js</code> (linha 907), a condição
-                    <code>!repo.isFirestoreActive()</code> descarta a gravação do microfone sempre que
-                    o Firestore está conectado, enviando áudio simulado sem som real. Já vídeos
-                    sempre caem em <code>URL.createObjectURL(file)</code> (<code>blob:</code>) quando
-                    o Firestore está ativo, quebrando em outros dispositivos e após recarregar.
-                    <code>upload.php</code> também aceita apenas imagens e não roda no preview sem PHP.
+                    <strong>Upload entre dispositivos no preview sem PHP:</strong>
+                    em <code>dev.qgdopapai.com.br</code> / <code>qgdopapai.com.br</code> o
+                    <code>upload.php</code> grava arquivos reais compartilhados entre aparelhos. Em previews
+                    estáticos sem PHP, apenas fotos pequenas ou mídias locais leves do navegador funcionam sem
+                    servidor de arquivos externo.
                   </li>
                 </ul>
               </section>
@@ -249,24 +237,19 @@
                     <strong>Páginas reais dos módulos em <code>modulos/</code>:</strong>
                     as pastas <code>modulos/jogos/</code>, <code>modulos/financeiro/</code>,
                     <code>modulos/licao-de-casa/</code> e <code>modulos/tarefas/</code> (que também
-                    atenderá Rotinas) contêm apenas arquivos <code>.gitkeep</code>, exibindo por
-                    enquanto o card explicativo no Lobby e na página do usuário.
+                    atenderá Rotinas) continuam com o card explicativo no Lobby e na página do usuário até o
+                    desenvolvimento de cada módulo.
                   </li>
                   <li>
-                    <strong>Autenticação Google real e regras <code>firestore.rules</code>:</strong>
-                    o botão "Entrar com Google" em <code>index.html</code> ainda é informativo e falta
-                    configurar Firebase Authentication junto com regras de segurança auditadas para
-                    todas as coleções.
+                    <strong>Autenticação Google (Firebase Auth):</strong>
+                    o botão "Entrar com o Google" em <code>index.html</code> permanece informativo; ao ativar
+                    Firebase Authentication em etapa futura, as regras do Firestore deverão ser endurecidas
+                    com <code>request.auth != null</code>.
                   </li>
                   <li>
                     <strong>Área dedicada de Visitantes:</strong>
-                    o fluxo de visitante em <code>index.html</code> e <code>usuario.html</code> exibe
-                    aviso de "em construção", sem cadastro ou área interativa própria.
-                  </li>
-                  <li>
-                    <strong>Armazenamento real de áudio e vídeo entre dispositivos:</strong>
-                    falta suporte no backend/Storage para upload leve de áudio gravado e vídeo curto
-                    compartilhado entre aparelhos no chat.
+                    o fluxo de visitante em <code>index.html</code> e <code>usuario.html</code> exibe o
+                    aviso de espaço em construção até a criação da área interativa de visitas.
                   </li>
                 </ul>
               </section>
@@ -285,21 +268,21 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <a href="validacao.html" class="version-link tactile">dev 3.3</a>
+        <a href="validacao.html" class="version-link tactile">dev 3.4</a>
       </footer>
     </main>
 
-    <!-- Botão Flutuante Global "dev 3.3" -->
+    <!-- Botão Flutuante Global "dev 3.4" -->
     <a
       href="validacao.html"
       class="floating-version-btn tactile"
-      aria-label="Abrir checklist de validação dev 3.3"
+      aria-label="Abrir checklist de validação dev 3.4"
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M9 11l3 3L22 4" />
         <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
       </svg>
-      <span>dev 3.3</span>
+      <span>dev 3.4</span>
     </a>
 
     <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>

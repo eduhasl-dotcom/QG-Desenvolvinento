@@ -51,6 +51,15 @@
     } catch (err) {
       // Ignora erro de sessionStorage restrito
     }
+    try {
+      if (normalized) {
+        global.localStorage.setItem(CONTRACT_STORAGE_KEY, JSON.stringify(normalized));
+      } else {
+        global.localStorage.removeItem(CONTRACT_STORAGE_KEY);
+      }
+    } catch (err) {
+      // Ignora erro de localStorage restrito
+    }
     return normalized;
   }
 
@@ -60,7 +69,24 @@
         const direct = normalizeContract(global.QGChatSessionContract);
         if (direct) return direct;
       }
-      const raw = global.sessionStorage.getItem(CONTRACT_STORAGE_KEY);
+      let raw = '';
+      try {
+        raw = global.sessionStorage.getItem(CONTRACT_STORAGE_KEY) || '';
+      } catch (e) {
+        raw = '';
+      }
+      if (!raw) {
+        try {
+          raw = global.localStorage.getItem(CONTRACT_STORAGE_KEY) || '';
+          if (raw) {
+            try {
+              global.sessionStorage.setItem(CONTRACT_STORAGE_KEY, raw);
+            } catch (e) {}
+          }
+        } catch (e) {
+          raw = '';
+        }
+      }
       if (!raw) return null;
       return normalizeContract(JSON.parse(raw));
     } catch (err) {
@@ -68,36 +94,65 @@
     }
   }
 
-  async function resolveSessionContract(hubService) {
-    const stored = readStoredContract();
-    if (stored) return stored;
+  function userToContract(user) {
+    if (!user || user.approvalStatus !== 'approved') return null;
+    const perms = user.permissions || {};
+    const isAdmin =
+      Boolean(perms.adminMaster) ||
+      user.profileKind === 'papai' ||
+      user.rank === 'General';
+    return {
+      id: user.id,
+      nome: user.displayName || user.username,
+      sexo: user.sex,
+      avatarUrl: user.avatarUrl || '',
+      profileKind: user.profileKind || '',
+      podeAcessarChat: isAdmin || perms.chat !== false,
+      podeCriarSalaChat: isAdmin || Boolean(perms.createRooms),
+      podeAprovarEntrada: isAdmin || Boolean(perms.moderateChat),
+      isAdminChat: isAdmin,
+    };
+  }
 
-    if (hubService && typeof hubService.getSessionUser === 'function') {
+  async function resolveSessionContract(hubService) {
+    let urlUid = '';
+    try {
+      const params = new URLSearchParams((global.location && global.location.search) || '');
+      urlUid = String(params.get('uid') || '').trim();
+    } catch (e) {
+      urlUid = '';
+    }
+
+    const stored = readStoredContract();
+
+    if (hubService) {
       try {
-        const user = await hubService.getSessionUser();
-        if (user && user.approvalStatus === 'approved') {
-          const perms = user.permissions || {};
-          const isAdmin =
-            Boolean(perms.adminMaster) ||
-            user.profileKind === 'papai' ||
-            user.rank === 'General';
-          return saveContract({
-            id: user.id,
-            nome: user.displayName || user.username,
-            sexo: user.sex,
-            avatarUrl: user.avatarUrl || '',
-            profileKind: user.profileKind || '',
-            podeAcessarChat: isAdmin || perms.chat !== false,
-            podeCriarSalaChat: isAdmin || Boolean(perms.createRooms),
-            podeAprovarEntrada: isAdmin || Boolean(perms.moderateChat),
-            isAdminChat: isAdmin,
-          });
+        let user = null;
+        if (urlUid && typeof hubService.fetchUserByIdWithFallback === 'function') {
+          user = await hubService.fetchUserByIdWithFallback(urlUid);
+          if (user && typeof hubService.setSessionUserId === 'function') {
+            hubService.setSessionUserId(user.id);
+          }
+        } else if (typeof hubService.getSessionUser === 'function') {
+          user = await hubService.getSessionUser();
+        }
+
+        if (!user && stored && stored.id && typeof hubService.fetchUserByIdWithFallback === 'function') {
+          user = await hubService.fetchUserByIdWithFallback(stored.id);
+        }
+
+        if (user) {
+          const fresh = userToContract(user);
+          if (fresh) {
+            return saveContract(fresh);
+          }
         }
       } catch (err) {
-        return null;
+        // Fallback para o contrato salvo se Firestore/rede estiverem indisponíveis
       }
     }
-    return null;
+
+    return stored;
   }
 
   function canAccessChat(contract) {
@@ -123,8 +178,11 @@
     if (!room || !contract) return false;
     if (room.status === 'expired') return false;
     if (room.isFixed) {
+      if (room.id === 'sala_familia' || room.slug === 'familia') {
+        return canAccessChat(contract);
+      }
+      if (contract.isAdminChat) return true;
       if (!Array.isArray(room.visibleTo) || room.visibleTo.length === 0) return true;
-      if (contract.isAdminChat) return room.visibleTo.indexOf('papai') !== -1 || true;
       return Boolean(contract.profileKind && room.visibleTo.indexOf(contract.profileKind) !== -1);
     }
     if (!room.isPrivate) return true;

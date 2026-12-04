@@ -1,0 +1,145 @@
+rules_version = '2';
+
+// QG do Papai — Regras Iniciais do Cloud Firestore (dev 3.4)
+//
+// Estágio atual: o aplicativo usa perfis e senhas próprios no Hub (sem Firebase Auth ainda).
+// As regras abaixo liberam leitura e escrita estruturadas para todas as coleções do Hub e do Chat
+// com validação básica de payload (evitando documentos vazios ou gravação de mídia pesada no banco).
+//
+// Evolução futura (quando o Login com Google / Firebase Auth for ativado):
+// basta substituir `hasValidAppStageAccess()` por `isSignedIn()` (request.auth != null)
+// e restringir gravações administrativas por UID / custom claims.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Estágio atual sem Firebase Auth obrigatório, pronto para migrar para `isSignedIn()`
+    function hasValidAppStageAccess() {
+      return true || isSignedIn();
+    }
+
+    function hasValidWritePayload() {
+      return request.resource != null
+        && request.resource.data is map
+        && request.resource.data.keys().size() > 0;
+    }
+
+    // Bloqueia uso indevido de outras coleções fora do escopo do QG do Papai
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Coleções do Hub Central ---
+    match /qg_config/{docId} {
+      allow read: if hasValidAppStageAccess();
+      allow write: if hasValidAppStageAccess() && hasValidWritePayload();
+    }
+
+    match /usuarios/{userId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /patentes/{rankId} {
+      allow read: if hasValidAppStageAccess();
+      allow write: if hasValidAppStageAccess() && hasValidWritePayload();
+    }
+
+    match /galeria_padrao/{photoId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /alertas_qg/{alertId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /presenca_online/{userId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /convites/{inviteId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /logs_validacao/{itemId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /logs/{logId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    // --- Coleções de compatibilidade Hub <-> Chat ---
+    match /salas_chat/{roomId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /mensagens_chat/{msgId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /figurinhas_emojis/{stkId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /galeria_midias/{mediaId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    // --- Coleções do Módulo Isolado de Chat ---
+    match /chat_salas/{roomId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /chat_mensagens/{msgId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /chat_historico/{historyId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /chat_midias_meta/{mediaId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+
+    match /chat_figurinhas/{stkId} {
+      allow read: if hasValidAppStageAccess();
+      allow create, update: if hasValidAppStageAccess() && hasValidWritePayload();
+      allow delete: if hasValidAppStageAccess();
+    }
+  }
+}

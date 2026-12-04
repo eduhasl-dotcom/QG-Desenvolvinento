@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Controladores de Interface do Hub Central (dev 3.3 · Vanilla JS)
+ * QG do Papai — Controladores de Interface do Hub Central (dev 3.4 · Vanilla JS)
  *
  * Toda persistência do Hub passa por window.QGDataService (core/js/firebase-service.js),
  * enquanto o módulo de chat isolado usa ./modulos/chat/ e window.QGChatRepository.
@@ -259,13 +259,17 @@
 
     if (els.toggleBtn) {
       els.toggleBtn.addEventListener('click', async function () {
-        const cfg = await service.getGlobalConfig();
-        const nextActive = !Boolean(cfg && cfg.meetActive);
-        await service.saveGlobalConfig({ meetActive: nextActive });
-        showToast(
-          nextActive ? 'Google Meet ligado para a família!' : 'Google Meet desligado e oculto para os usuários.',
-          'success'
-        );
+        try {
+          const cfg = await service.getGlobalConfig();
+          const nextActive = !Boolean(cfg && cfg.meetActive);
+          await service.saveGlobalConfig({ meetActive: nextActive });
+          showToast(
+            nextActive ? 'Google Meet ligado para a família!' : 'Google Meet desligado e oculto para os usuários.',
+            'success'
+          );
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao atualizar status do Google Meet no Firestore.', 'error');
+        }
       });
     }
 
@@ -287,9 +291,13 @@
           showToast('Informe um link válido (ex: https://meet.google.com/...).', 'error');
           return;
         }
-        await service.saveGlobalConfig({ meetUrl: safeUrl });
-        setDrawerOpen(false);
-        showToast('Link do Google Meet salvo e aplicado!', 'success');
+        try {
+          await service.saveGlobalConfig({ meetUrl: safeUrl });
+          setDrawerOpen(false);
+          showToast('Link do Google Meet salvo e aplicado!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao salvar link do Google Meet no Firestore.', 'error');
+        }
       });
     }
 
@@ -424,8 +432,12 @@
         if (!user) return;
         const nextName = els.displayNameInput.value.trim();
         if (!nextName) return;
-        await service.updateUser(user.id, { displayName: nextName });
-        showToast('Nome de exibição atualizado para ' + nextName + '!', 'success');
+        try {
+          await service.updateUser(user.id, { displayName: nextName });
+          showToast('Nome de exibição atualizado para ' + nextName + '!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao salvar nome de exibição.', 'error');
+        }
       });
     }
 
@@ -497,8 +509,12 @@
         useBtn.className = 'photo-tile__btn photo-tile__btn--use tactile';
         useBtn.textContent = user.avatarUrl === photo.url ? 'Em uso' : 'Usar foto';
         useBtn.addEventListener('click', async function () {
-          await service.updateUser(user.id, { avatarUrl: photo.url });
-          showToast('Foto de perfil atualizada!', 'success');
+          try {
+            await service.updateUser(user.id, { avatarUrl: photo.url });
+            showToast('Foto de perfil atualizada!', 'success');
+          } catch (err) {
+            showToast((err && err.message) || 'Erro ao atualizar foto de perfil.', 'error');
+          }
         });
 
         meta.appendChild(lbl);
@@ -546,8 +562,12 @@
           useBtn.className = 'photo-tile__btn photo-tile__btn--use tactile';
           useBtn.textContent = user.avatarUrl === photo.url ? 'Em uso' : 'Usar';
           useBtn.addEventListener('click', async function () {
-            await service.updateUser(user.id, { avatarUrl: photo.url });
-            showToast('Foto pessoal selecionada!', 'success');
+            try {
+              await service.updateUser(user.id, { avatarUrl: photo.url });
+              showToast('Foto pessoal selecionada!', 'success');
+            } catch (err) {
+              showToast((err && err.message) || 'Erro ao aplicar foto pessoal.', 'error');
+            }
           });
 
           const delBtn = document.createElement('button');
@@ -555,15 +575,19 @@
           delBtn.className = 'photo-tile__btn photo-tile__btn--del tactile';
           delBtn.textContent = 'Apagar';
           delBtn.addEventListener('click', async function () {
-            const nextPersonal = (user.personalPhotos || []).filter(function (p) {
-              return p.id !== photo.id;
-            });
-            const nextAvatar = user.avatarUrl === photo.url ? '' : user.avatarUrl;
-            await service.updateUser(user.id, {
-              personalPhotos: nextPersonal,
-              avatarUrl: nextAvatar,
-            });
-            showToast('Foto removida do seu histórico.', 'success');
+            try {
+              const nextPersonal = (user.personalPhotos || []).filter(function (p) {
+                return p.id !== photo.id;
+              });
+              const nextAvatar = user.avatarUrl === photo.url ? '' : user.avatarUrl;
+              await service.updateUser(user.id, {
+                personalPhotos: nextPersonal,
+                avatarUrl: nextAvatar,
+              });
+              showToast('Foto removida do seu histórico.', 'success');
+            } catch (err) {
+              showToast((err && err.message) || 'Erro ao remover foto do perfil.', 'error');
+            }
           });
 
           actions.appendChild(useBtn);
@@ -735,7 +759,9 @@
     let latestUser = null;
 
     function buildRoomUrl(room) {
-      return './modulos/chat/chat.html?room=' + encodeURIComponent(room.id);
+      const uidSuffix =
+        latestUser && latestUser.id ? '&uid=' + encodeURIComponent(latestUser.id) : '';
+      return './modulos/chat/chat.html?room=' + encodeURIComponent(room.id) + uidSuffix;
     }
 
     function populateMembersGrid() {
@@ -1619,7 +1645,8 @@
 
       if (chatLink) {
         chatLink.hidden = !allowChat;
-        chatLink.href = './modulos/chat/chat.html';
+        chatLink.href =
+          './modulos/chat/chat.html?uid=' + encodeURIComponent(currentUser.id || '');
       }
 
       if (shortcutsRow) {
@@ -1706,20 +1733,28 @@
         event.preventDefault();
         const txt = (quickMissionInput ? quickMissionInput.value : '').trim();
         if (!txt) return;
-        await service.saveGlobalConfig({ dailyMission: txt });
-        showToast('Missão do Dia atualizada!', 'success');
+        try {
+          await service.saveGlobalConfig({ dailyMission: txt });
+          showToast('Missão do Dia atualizada!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao salvar Missão do Dia.', 'error');
+        }
       });
     }
 
     if (callPapaiBtn) {
       callPapaiBtn.addEventListener('click', async function () {
         if (!currentUser) return;
-        await service.addAlert(
-          currentUser.displayName + ' (' + currentUser.rank + ')',
-          'Chamou o Papai pelo Lobby!',
-          'call'
-        );
-        showToast('Chamado enviado para o Papai!', 'success');
+        try {
+          await service.addAlert(
+            currentUser.displayName + ' (' + currentUser.rank + ')',
+            'Chamou o Papai pelo Lobby!',
+            'call'
+          );
+          showToast('Chamado enviado para o Papai!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao enviar chamado.', 'error');
+        }
       });
     }
 
@@ -1781,11 +1816,20 @@
       return activeProfileUser;
     });
 
+    const papaiChatShortcutLink = document.getElementById('papai-chat-shortcut-link');
+
     function renderHeroAndStatus(user, config) {
       activeProfileUser = user || null;
       if (user) {
+        if (profileKey === 'papai' || !service.getSessionUserId()) {
+          service.setSessionUserId(user.id);
+        }
         service.setUserOnline(user);
         syncChatSessionContract(user);
+        if (papaiChatShortcutLink) {
+          papaiChatShortcutLink.href =
+            './modulos/chat/chat.html?uid=' + encodeURIComponent(user.id);
+        }
         renderAvatarContent(avatarFrameEl, user, service);
         if (displayNameEl) displayNameEl.textContent = user.displayName || user.username;
         if (metaLineEl) metaLineEl.textContent = '@' + user.username + ' · ' + (user.sex || '');
@@ -1977,6 +2021,97 @@
       }
     }
 
+    const chatDbStatusBox = document.getElementById('admin-chat-db-status');
+    const chatDbStatusText = document.getElementById('admin-chat-db-status-text');
+    const chatDbStatusDetail = document.getElementById('admin-chat-db-status-detail');
+    const btnRecheckChatDb = document.getElementById('btn-recheck-chat-db');
+
+    function renderAdminChatDbStatus(state) {
+      if (!chatDbStatusBox) return;
+      const status = (state && state.status) || 'checking';
+      chatDbStatusBox.classList.remove('is-online', 'is-offline', 'is-checking');
+      if (status === 'online') {
+        chatDbStatusBox.classList.add('is-online');
+        if (chatDbStatusText) chatDbStatusText.textContent = 'Chat Online';
+        if (chatDbStatusDetail) {
+          chatDbStatusDetail.textContent =
+            (state && state.detail) ||
+            'Conectado ao Firestore (chat_salas e coleções do chat respondendo normalmente).';
+        }
+      } else if (status === 'offline') {
+        chatDbStatusBox.classList.add('is-offline');
+        if (chatDbStatusText) chatDbStatusText.textContent = 'Chat Offline';
+        if (chatDbStatusDetail) {
+          chatDbStatusDetail.textContent =
+            (state && state.detail) ||
+            'Sem conexão confirmada com o Firestore para o Chat.';
+        }
+      } else {
+        chatDbStatusBox.classList.add('is-checking');
+        if (chatDbStatusText) chatDbStatusText.textContent = 'Verificando conexão do Chat...';
+        if (chatDbStatusDetail) {
+          chatDbStatusDetail.textContent =
+            (state && state.detail) ||
+            'Testando acesso às coleções do Chat no Firestore...';
+        }
+      }
+    }
+
+    async function triggerChatDbProbe(manualClick) {
+      renderAdminChatDbStatus({
+        status: 'checking',
+        detail: 'Testando acesso real às coleções do Chat no Firestore...',
+      });
+      const repo = global.QGChatRepository;
+      if (repo && typeof repo.checkFirestoreConnection === 'function') {
+        const res = await repo.checkFirestoreConnection();
+        renderAdminChatDbStatus(res);
+        if (manualClick) {
+          showToast(
+            res && res.status === 'online'
+              ? 'Chat Online! Firestore respondeu normalmente.'
+              : 'Chat Offline: ' + ((res && res.detail) || 'falha no Firestore.'),
+            res && res.status === 'online' ? 'success' : 'error'
+          );
+        }
+        return res;
+      }
+      if (typeof service.checkFirestoreHealth === 'function') {
+        const res = await service.checkFirestoreHealth('chat_salas');
+        const mapped = {
+          status: res.ok ? 'online' : 'offline',
+          detail: res.detail || res.reason || '',
+        };
+        renderAdminChatDbStatus(mapped);
+        if (manualClick) {
+          showToast(
+            res.ok ? 'Firestore conectado!' : 'Firestore offline: ' + (res.detail || res.reason),
+            res.ok ? 'success' : 'error'
+          );
+        }
+        return mapped;
+      }
+      renderAdminChatDbStatus({
+        status: 'offline',
+        detail: 'Módulo de verificação do Firestore indisponível.',
+      });
+      return null;
+    }
+
+    if (global.QGChatRepository && typeof global.QGChatRepository.subscribeConnectionStatus === 'function') {
+      global.QGChatRepository.subscribeConnectionStatus(function (statusObj) {
+        renderAdminChatDbStatus(statusObj);
+      });
+    } else {
+      triggerChatDbProbe(false);
+    }
+
+    if (btnRecheckChatDb) {
+      btnRecheckChatDb.addEventListener('click', function () {
+        triggerChatDbProbe(true);
+      });
+    }
+
     function switchAdminSection(sectionKey) {
       const panels = document.querySelectorAll('.admin-section-panel');
       panels.forEach(function (panel) {
@@ -1991,6 +2126,10 @@
         hamburgerDrawer.querySelectorAll('.admin-nav-btn[data-admin-section]').forEach(function (btn) {
           btn.classList.toggle('is-active', btn.dataset.adminSection === sectionKey);
         });
+      }
+
+      if (sectionKey === 'chat' || sectionKey === 'all') {
+        triggerChatDbProbe(false);
       }
     }
 
@@ -2013,15 +2152,19 @@
 
     if (btnAdminDevMode) {
       btnAdminDevMode.addEventListener('click', async function () {
-        const cfg = await service.getGlobalConfig();
-        const nextDev = !Boolean(cfg && cfg.developerMode);
-        await service.saveGlobalConfig({ developerMode: nextDev });
-        showToast(
-          nextDev
-            ? 'Modo Desenvolvedor ativado! Módulos em teste visíveis na página do usuário.'
-            : 'Modo Desenvolvedor desativado.',
-          'success'
-        );
+        try {
+          const cfg = await service.getGlobalConfig();
+          const nextDev = !Boolean(cfg && cfg.developerMode);
+          await service.saveGlobalConfig({ developerMode: nextDev });
+          showToast(
+            nextDev
+              ? 'Modo Desenvolvedor ativado! Módulos em teste visíveis na página do usuário.'
+              : 'Modo Desenvolvedor desativado.',
+            'success'
+          );
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao alterar Modo Desenvolvedor no Firestore.', 'error');
+        }
       });
     }
 
@@ -2156,27 +2299,37 @@
     if (adminModuleStageSelect) {
       adminModuleStageSelect.addEventListener('change', async function () {
         if (!selectedAdminModuleKey) return;
-        const cfg = await service.getGlobalConfig();
-        const nextStages = Object.assign({}, cfg.moduleStages || {});
-        nextStages[selectedAdminModuleKey] = adminModuleStageSelect.value;
-        await service.saveGlobalConfig({ moduleStages: nextStages });
-        showToast('Estágio do módulo atualizado para "' + adminModuleStageSelect.value + '".', 'success');
+        try {
+          const cfg = await service.getGlobalConfig();
+          const nextStages = Object.assign({}, cfg.moduleStages || {});
+          nextStages[selectedAdminModuleKey] = adminModuleStageSelect.value;
+          await service.saveGlobalConfig({ moduleStages: nextStages });
+          showToast('Estágio do módulo atualizado para "' + adminModuleStageSelect.value + '".', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao salvar estágio do módulo no Firestore.', 'error');
+        }
       });
     }
 
     if (adminModuleActiveToggle) {
       adminModuleActiveToggle.addEventListener('change', async function () {
         if (!selectedAdminModuleKey) return;
-        const cfg = await service.getGlobalConfig();
-        const nextOfficial = Object.assign({}, cfg.officialModules || {});
-        nextOfficial[selectedAdminModuleKey] = Boolean(adminModuleActiveToggle.checked);
-        await service.saveGlobalConfig({ officialModules: nextOfficial });
-        showToast(
-          adminModuleActiveToggle.checked
-            ? 'Módulo ativado e visível para os usuários!'
-            : 'Módulo desativado e oculto dos usuários.',
-          'success'
-        );
+        const desiredState = Boolean(adminModuleActiveToggle.checked);
+        try {
+          const cfg = await service.getGlobalConfig();
+          const nextOfficial = Object.assign({}, cfg.officialModules || {});
+          nextOfficial[selectedAdminModuleKey] = desiredState;
+          await service.saveGlobalConfig({ officialModules: nextOfficial });
+          showToast(
+            desiredState
+              ? 'Módulo ativado e visível para os usuários!'
+              : 'Módulo desativado e oculto dos usuários.',
+            'success'
+          );
+        } catch (err) {
+          adminModuleActiveToggle.checked = !desiredState;
+          showToast((err && err.message) || 'Erro ao atualizar ativação do módulo no Firestore.', 'error');
+        }
       });
     }
 
@@ -2491,18 +2644,28 @@
 
     if (meetActiveInput) {
       meetActiveInput.addEventListener('change', async function () {
-        await service.saveGlobalConfig({ meetActive: meetActiveInput.checked });
-        showToast(
-          meetActiveInput.checked ? 'Google Meet ativado!' : 'Google Meet desativado para os filhos.',
-          'success'
-        );
+        const desired = Boolean(meetActiveInput.checked);
+        try {
+          await service.saveGlobalConfig({ meetActive: desired });
+          showToast(
+            desired ? 'Google Meet ativado!' : 'Google Meet desativado para os filhos.',
+            'success'
+          );
+        } catch (err) {
+          meetActiveInput.checked = !desired;
+          showToast((err && err.message) || 'Erro ao salvar Google Meet no Firestore.', 'error');
+        }
       });
     }
 
     if (onlineStatusSelect) {
       onlineStatusSelect.addEventListener('change', async function () {
-        await service.saveGlobalConfig({ papaiOnlineStatus: onlineStatusSelect.value });
-        showToast('Status do Papai atualizado!', 'success');
+        try {
+          await service.saveGlobalConfig({ papaiOnlineStatus: onlineStatusSelect.value });
+          showToast('Status do Papai atualizado!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao atualizar status do Papai no Firestore.', 'error');
+        }
       });
     }
 
@@ -2512,15 +2675,19 @@
         const inv1 = (brawlInviter1Input ? brawlInviter1Input.value : '').trim() || 'Ravenna';
         const inv2 = (brawlInviter2Input ? brawlInviter2Input.value : '').trim() || 'Miguel';
         const inv3 = (brawlInviter3Input ? brawlInviter3Input.value : '').trim() || 'Eduardo';
-        await service.saveGlobalConfig({
-          papaiOnlineStatus: onlineStatusSelect ? onlineStatusSelect.value : 'online',
-          meetActive: meetActiveInput ? meetActiveInput.checked : true,
-          meetUrl: (meetUrlInput ? meetUrlInput.value : '').trim() || 'https://meet.google.com/new',
-          dailyMission: (dailyMissionInput ? dailyMissionInput.value : '').trim(),
-          familyPhotoUrl: (familyPhotoInput ? familyPhotoInput.value : '').trim(),
-          brawlInviters: [inv1, inv2, inv3],
-        });
-        showToast('Controles do QG e Brawl Stars salvos!', 'success');
+        try {
+          await service.saveGlobalConfig({
+            papaiOnlineStatus: onlineStatusSelect ? onlineStatusSelect.value : 'online',
+            meetActive: meetActiveInput ? meetActiveInput.checked : true,
+            meetUrl: (meetUrlInput ? meetUrlInput.value : '').trim() || 'https://meet.google.com/new',
+            dailyMission: (dailyMissionInput ? dailyMissionInput.value : '').trim(),
+            familyPhotoUrl: (familyPhotoInput ? familyPhotoInput.value : '').trim(),
+            brawlInviters: [inv1, inv2, inv3],
+          });
+          showToast('Controles do QG e Brawl Stars salvos!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao salvar controles do QG no Firestore.', 'error');
+        }
       });
     }
 
@@ -2545,8 +2712,12 @@
           showToast('A senha Brawl Stars deve ter exatamente 4 letras ou números.', 'error');
           return;
         }
-        await service.updateUser(papaiUser.id, { brawlPassword: code });
-        showToast('Senha Brawl Stars do Papai (' + code + ') atualizada!', 'success');
+        try {
+          await service.updateUser(papaiUser.id, { brawlPassword: code });
+          showToast('Senha Brawl Stars do Papai (' + code + ') atualizada!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao salvar senha Brawl Stars no Firestore.', 'error');
+        }
       });
     }
 
@@ -2585,8 +2756,12 @@
       alertsListEl.addEventListener('click', async function (event) {
         const btn = event.target.closest('.js-clear-alert');
         if (!btn) return;
-        await service.deleteAlert(btn.dataset.id);
-        showToast('Alerta marcado como atendido.', 'success');
+        try {
+          await service.deleteAlert(btn.dataset.id);
+          showToast('Alerta marcado como atendido.', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao remover alerta no Firestore.', 'error');
+        }
       });
     }
 
@@ -2632,8 +2807,12 @@
         useBtn.textContent = 'Usar';
         useBtn.addEventListener('click', async function () {
           if (!papaiUser) return;
-          await service.updateUser(papaiUser.id, { avatarUrl: photo.url });
-          showToast('Foto aplicada ao perfil do Papai!', 'success');
+          try {
+            await service.updateUser(papaiUser.id, { avatarUrl: photo.url });
+            showToast('Foto aplicada ao perfil do Papai!', 'success');
+          } catch (err) {
+            showToast((err && err.message) || 'Erro ao atualizar avatar do Papai.', 'error');
+          }
         });
 
         const delBtn = document.createElement('button');
@@ -2641,8 +2820,12 @@
         delBtn.className = 'photo-tile__btn photo-tile__btn--del tactile';
         delBtn.textContent = 'Remover';
         delBtn.addEventListener('click', async function () {
-          await service.deleteDefaultPhoto(photo.id);
-          showToast('Foto removida da galeria padrão.', 'success');
+          try {
+            await service.deleteDefaultPhoto(photo.id);
+            showToast('Foto removida da galeria padrão.', 'success');
+          } catch (err) {
+            showToast((err && err.message) || 'Erro ao remover foto padrão.', 'error');
+          }
         });
 
         actions.appendChild(useBtn);
@@ -2716,8 +2899,12 @@
       approveBtn.className = 'btn btn--success btn--sm tactile';
       approveBtn.textContent = 'Aprovar';
       approveBtn.addEventListener('click', async function () {
-        await service.approvePendingUser(u.id, papaiUser);
-        showToast(u.displayName + ' aprovado(a) no QG!', 'success');
+        try {
+          await service.approvePendingUser(u.id, papaiUser);
+          showToast(u.displayName + ' aprovado(a) no QG!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao aprovar cadastro no Firestore.', 'error');
+        }
       });
 
       const rejectBtn = document.createElement('button');
@@ -2725,8 +2912,12 @@
       rejectBtn.className = 'btn btn--danger-outline btn--sm tactile';
       rejectBtn.textContent = 'Recusar';
       rejectBtn.addEventListener('click', async function () {
-        await service.rejectPendingUser(u.id, papaiUser);
-        showToast('Cadastro recusado.', 'success');
+        try {
+          await service.rejectPendingUser(u.id, papaiUser);
+          showToast('Cadastro recusado.', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao recusar cadastro no Firestore.', 'error');
+        }
       });
 
       actions.appendChild(approveBtn);
@@ -2919,9 +3110,14 @@
               return;
             }
             pendingDeleteUserId = null;
-            await service.deleteUser(user.id);
-            if (userIdInput && userIdInput.value === user.id) resetUserForm();
-            showToast('Usuário removido do QG.', 'success');
+            try {
+              await service.deleteUser(user.id);
+              if (userIdInput && userIdInput.value === user.id) resetUserForm();
+              showToast('Usuário removido do QG.', 'success');
+            } catch (err) {
+              delBtn.textContent = 'Excluir';
+              showToast((err && err.message) || 'Erro ao excluir usuário no Firestore.', 'error');
+            }
           });
           actions.appendChild(delBtn);
         }
@@ -3609,8 +3805,14 @@
         left.appendChild(title);
         left.appendChild(meta);
 
+        const papaiUserForLink = currentUsers.find(function (u) {
+          return u.profileKind === 'papai';
+        });
         const openLink = document.createElement('a');
-        openLink.href = './modulos/chat/chat.html?room=' + encodeURIComponent(room.id);
+        openLink.href =
+          './modulos/chat/chat.html?room=' +
+          encodeURIComponent(room.id) +
+          (papaiUserForLink ? '&uid=' + encodeURIComponent(papaiUserForLink.id) : '');
         openLink.className = 'btn btn--primary btn--sm tactile';
         openLink.textContent = 'Abrir chat';
 
@@ -3667,13 +3869,18 @@
               return;
             }
             pendingDeleteRoomId = null;
-            const chatRepo = global.QGChatRepository;
-            if (chatRepo && typeof chatRepo.deleteRoom === 'function') {
-              await chatRepo.deleteRoom(room.id);
-            } else {
-              await service.deleteChatRoom(room.id);
+            try {
+              const chatRepo = global.QGChatRepository;
+              if (chatRepo && typeof chatRepo.deleteRoom === 'function') {
+                await chatRepo.deleteRoom(room.id);
+              } else {
+                await service.deleteChatRoom(room.id);
+              }
+              showToast('Sala removida.', 'success');
+            } catch (err) {
+              delBtn.textContent = 'Excluir';
+              showToast((err && err.message) || 'Erro ao excluir sala.', 'error');
             }
-            showToast('Sala removida.', 'success');
           });
 
           actions.appendChild(editBtn);
@@ -3901,13 +4108,17 @@
           delBtn.className = 'btn btn--danger-outline btn--sm tactile';
           delBtn.textContent = 'Excluir';
           delBtn.addEventListener('click', async function () {
-            const chatRepo = global.QGChatRepository;
-            if (chatRepo && typeof chatRepo.deleteStickerOrEmoji === 'function') {
-              await chatRepo.deleteStickerOrEmoji(item.id);
-            } else {
-              await service.deleteStickerOrEmoji(item.id);
+            try {
+              const chatRepo = global.QGChatRepository;
+              if (chatRepo && typeof chatRepo.deleteStickerOrEmoji === 'function') {
+                await chatRepo.deleteStickerOrEmoji(item.id);
+              } else {
+                await service.deleteStickerOrEmoji(item.id);
+              }
+              showToast('Item removido da camada.', 'success');
+            } catch (err) {
+              showToast((err && err.message) || 'Erro ao remover item.', 'error');
             }
-            showToast('Item removido da camada.', 'success');
           });
 
           row.appendChild(left);
@@ -3956,22 +4167,26 @@
           anim: anim,
           imageUrl: imageUrl,
         };
-        const chatRepo = global.QGChatRepository;
-        if (chatRepo && typeof chatRepo.addStickerOrEmoji === 'function') {
-          await chatRepo.addStickerOrEmoji(stickerPayload);
-        } else {
-          await service.addStickerOrEmoji(stickerPayload);
-        }
+        try {
+          const chatRepo = global.QGChatRepository;
+          if (chatRepo && typeof chatRepo.addStickerOrEmoji === 'function') {
+            await chatRepo.addStickerOrEmoji(stickerPayload);
+          } else {
+            await service.addStickerOrEmoji(stickerPayload);
+          }
 
-        pendingStickerImageData = '';
-        if (stickerLabelInput) stickerLabelInput.value = '';
-        if (stickerSymbolInput) stickerSymbolInput.value = '';
-        if (stickerUrlInput) stickerUrlInput.value = '';
-        if (stickerImageFile) stickerImageFile.value = '';
-        if (stickerFileLabel) {
-          stickerFileLabel.textContent = '🖼️ Ou enviar imagem local para figurinha (salva no navegador)';
+          pendingStickerImageData = '';
+          if (stickerLabelInput) stickerLabelInput.value = '';
+          if (stickerSymbolInput) stickerSymbolInput.value = '';
+          if (stickerUrlInput) stickerUrlInput.value = '';
+          if (stickerImageFile) stickerImageFile.value = '';
+          if (stickerFileLabel) {
+            stickerFileLabel.textContent = '🖼️ Ou enviar imagem local para figurinha (salva no navegador)';
+          }
+          showToast('Item adicionado na camada ' + layer + '!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao adicionar figurinha/emoji.', 'error');
         }
-        showToast('Item adicionado na camada ' + layer + '!', 'success');
       });
     }
 
@@ -4072,14 +4287,18 @@
         hideBtn.className = 'photo-tile__btn tactile';
         hideBtn.textContent = item.isHiddenForTarget ? 'Reexibir' : 'Ocultar';
         hideBtn.addEventListener('click', async function () {
-          await service.toggleHideMediaForUser(item, targetUserId);
-          showToast(
-            item.isHiddenForTarget
-              ? 'Mídia reexibida para este usuário.'
-              : 'Mídia ocultada apenas para este usuário.',
-            'success'
-          );
-          renderAdminUserGallery();
+          try {
+            await service.toggleHideMediaForUser(item, targetUserId);
+            showToast(
+              item.isHiddenForTarget
+                ? 'Mídia reexibida para este usuário.'
+                : 'Mídia ocultada apenas para este usuário.',
+              'success'
+            );
+            renderAdminUserGallery();
+          } catch (err) {
+            showToast((err && err.message) || 'Erro ao ocultar/reexibir mídia no Firestore.', 'error');
+          }
         });
 
         const delBtn = document.createElement('button');
@@ -4093,9 +4312,14 @@
             return;
           }
           pendingDeleteMediaId = null;
-          await service.deleteMediaEverywhere(item);
-          showToast('Mídia excluída do sistema.', 'success');
-          renderAdminUserGallery();
+          try {
+            await service.deleteMediaEverywhere(item);
+            showToast('Mídia excluída do sistema.', 'success');
+            renderAdminUserGallery();
+          } catch (err) {
+            delBtn.textContent = 'Excluir';
+            showToast((err && err.message) || 'Erro ao excluir mídia no Firestore.', 'error');
+          }
         });
 
         actions.appendChild(hideBtn);
@@ -4186,26 +4410,15 @@
           return;
         }
 
-        if (editingId) {
-          await service.updateUser(editingId, {
-            username: username,
-            displayName: displayName,
-            sex: sex,
-            rank: rank,
-            password: password,
-            isResponsible: isResponsible,
-            responsibleFor: responsibleFor,
-            permissions: nextPerms,
-          });
-          showToast('Perfil e permissões de ' + displayName + ' atualizados!', 'success');
-          resetUserForm();
-          return;
+        const prevSubmitLabel = submitBtn ? submitBtn.textContent : '';
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Salvando no Firestore...';
         }
 
-        if (selectedKind === 'miguel' || selectedKind === 'sophia') {
-          const existingChild = await service.getUserByProfileKind(selectedKind);
-          if (existingChild) {
-            await service.updateUser(existingChild.id, {
+        try {
+          if (editingId) {
+            await service.updateUser(editingId, {
               username: username,
               displayName: displayName,
               sex: sex,
@@ -4215,27 +4428,48 @@
               responsibleFor: responsibleFor,
               permissions: nextPerms,
             });
-            showToast('Perfil e permissões de ' + displayName + ' atualizados!', 'success');
+            showToast('Perfil e permissões de ' + displayName + ' atualizados no Firestore!', 'success');
             resetUserForm();
             return;
           }
-        }
 
-        await service.addUser({
-          profileKind: selectedKind,
-          username: username,
-          displayName: displayName,
-          sex: sex,
-          rank: rank,
-          password: password,
-          isResponsible: isResponsible,
-          responsibleFor: responsibleFor,
-          approvalStatus: 'approved',
-          avatarUrl: '',
-          permissions: nextPerms,
-        });
-        showToast(displayName + ' (' + rank + ') cadastrado(a) no QG!', 'success');
-        resetUserForm();
+          if (selectedKind === 'miguel' || selectedKind === 'sophia') {
+            const existingChild = await service.getUserByProfileKind(selectedKind);
+            if (existingChild) {
+              const childTitle = selectedKind === 'miguel' ? 'Miguel' : 'Sophia';
+              showToast(
+                'Já existe um cadastro para ' +
+                  childTitle +
+                  '. Clique em "Editar" na lista de integrantes para alterá-lo.',
+                'error'
+              );
+              return;
+            }
+          }
+
+          await service.addUser({
+            profileKind: selectedKind,
+            username: username,
+            displayName: displayName,
+            sex: sex,
+            rank: rank,
+            password: password,
+            isResponsible: isResponsible,
+            responsibleFor: responsibleFor,
+            approvalStatus: 'approved',
+            avatarUrl: '',
+            permissions: nextPerms,
+          });
+          showToast(displayName + ' (' + rank + ') cadastrado(a) no Firestore!', 'success');
+          resetUserForm();
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao gravar usuário no Firestore.', 'error');
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = prevSubmitLabel || 'Salvar';
+          }
+        }
       });
     }
   }
@@ -4581,7 +4815,9 @@
 
       if (chatLink) {
         chatLink.hidden = !allowChat;
-        chatLink.href = './modulos/chat/chat.html';
+        chatLink.href =
+          './modulos/chat/chat.html?uid=' +
+          encodeURIComponent((currentUser && currentUser.id) || '');
       }
 
       if (shortcutsRow) {
@@ -4782,8 +5018,12 @@
           showToast('Use exatamente 4 letras ou números na senha Brawl Stars.', 'error');
           return;
         }
-        await service.updateUser(currentUser.id, { brawlPassword: code });
-        showToast('Senha Brawl Stars (' + code + ') salva!', 'success');
+        try {
+          await service.updateUser(currentUser.id, { brawlPassword: code });
+          showToast('Senha Brawl Stars (' + code + ') salva!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao salvar senha Brawl Stars.', 'error');
+        }
       });
     }
 
@@ -4791,29 +5031,39 @@
       userInviteForm.addEventListener('submit', async function (event) {
         event.preventDefault();
         if (!currentUser || currentUser.isVisitor) return;
-        const invite = await service.createInvite({
-          createdByUserId: currentUser.id,
-          createdByKind: currentUser.profileKind || 'outro',
-          createdByName: currentUser.displayName,
-          guestHintName: userInviteHintInput ? userInviteHintInput.value : '',
-        });
-        if (userInviteHintInput) userInviteHintInput.value = '';
-        if (userLatestInviteBox && userLatestInviteCode && userLinkTestInvite) {
-          userLatestInviteCode.textContent = invite.code;
-          userLinkTestInvite.href = 'index.html?convite=' + encodeURIComponent(invite.code);
-          userLatestInviteBox.hidden = false;
+        try {
+          const invite = await service.createInvite({
+            createdByUserId: currentUser.id,
+            createdByKind: currentUser.profileKind || 'outro',
+            createdByName: currentUser.displayName,
+            guestHintName: userInviteHintInput ? userInviteHintInput.value : '',
+          });
+          if (userInviteHintInput) userInviteHintInput.value = '';
+          if (userLatestInviteBox && userLatestInviteCode && userLinkTestInvite) {
+            userLatestInviteCode.textContent = invite.code;
+            userLinkTestInvite.href = 'index.html?convite=' + encodeURIComponent(invite.code);
+            userLatestInviteBox.hidden = false;
+          }
+          showToast('Convite ' + invite.code + ' gerado!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao gerar convite.', 'error');
         }
-        showToast('Convite ' + invite.code + ' gerado!', 'success');
       });
     }
 
     if (quickMeetActiveInput) {
       quickMeetActiveInput.addEventListener('change', async function () {
-        await service.saveGlobalConfig({ meetActive: quickMeetActiveInput.checked });
-        showToast(
-          quickMeetActiveInput.checked ? 'Google Meet ativado!' : 'Google Meet desativado.',
-          'success'
-        );
+        const desired = Boolean(quickMeetActiveInput.checked);
+        try {
+          await service.saveGlobalConfig({ meetActive: desired });
+          showToast(
+            desired ? 'Google Meet ativado!' : 'Google Meet desativado.',
+            'success'
+          );
+        } catch (err) {
+          quickMeetActiveInput.checked = !desired;
+          showToast((err && err.message) || 'Erro ao salvar Google Meet.', 'error');
+        }
       });
     }
 
@@ -4822,20 +5072,28 @@
         event.preventDefault();
         const txt = (quickMissionInput ? quickMissionInput.value : '').trim();
         if (!txt) return;
-        await service.saveGlobalConfig({ dailyMission: txt });
-        showToast('Missão do Dia atualizada!', 'success');
+        try {
+          await service.saveGlobalConfig({ dailyMission: txt });
+          showToast('Missão do Dia atualizada!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao salvar Missão do Dia.', 'error');
+        }
       });
     }
 
     if (callPapaiBtn) {
       callPapaiBtn.addEventListener('click', async function () {
         if (!currentUser || currentUser.isVisitor) return;
-        await service.addAlert(
-          currentUser.displayName + ' (' + currentUser.rank + ')',
-          'Chamou o Papai no QG agora!',
-          'call'
-        );
-        showToast('Chamado enviado para o Papai!', 'success');
+        try {
+          await service.addAlert(
+            currentUser.displayName + ' (' + currentUser.rank + ')',
+            'Chamou o Papai no QG agora!',
+            'call'
+          );
+          showToast('Chamado enviado para o Papai!', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao enviar chamado.', 'error');
+        }
       });
     }
   }
@@ -4858,10 +5116,58 @@
     const saveTxtBtn = document.getElementById('qa-save-txt-btn');
     const resetBtn = document.getElementById('qa-reset-btn');
 
+    const syncStatusBox = document.getElementById('qa-sync-status');
+    const syncStatusTitle = document.getElementById('qa-sync-status-title');
+    const syncStatusDetail = document.getElementById('qa-sync-status-detail');
+    const btnRecheckQaDb = document.getElementById('btn-recheck-qa-db');
+    const noteSaveTimers = new Map();
+
+    function setQaSyncStatus(mode, title, detail) {
+      if (!syncStatusBox) return;
+      syncStatusBox.classList.remove('is-online', 'is-offline', 'is-checking', 'is-saving');
+      syncStatusBox.classList.add('is-' + (mode || 'checking'));
+      if (syncStatusTitle && title) syncStatusTitle.textContent = title;
+      if (syncStatusDetail && detail !== undefined) syncStatusDetail.textContent = detail;
+    }
+
+    async function probeValidationFirestore(manual) {
+      setQaSyncStatus(
+        'checking',
+        'Verificando conexão com o Firestore...',
+        'Testando leitura na coleção logs_validacao...'
+      );
+      if (typeof service.checkFirestoreHealth === 'function') {
+        const health = await service.checkFirestoreHealth('logs_validacao');
+        if (health.ok) {
+          setQaSyncStatus(
+            'online',
+            'Validação sincronizada com o Firestore',
+            'Marcações e observações são gravadas em tempo real em logs_validacao.'
+          );
+          if (manual) showToast('Conexão com Firestore confirmada!', 'success');
+        } else {
+          setQaSyncStatus(
+            'offline',
+            'Firestore indisponível — apenas cache local',
+            health.detail || health.reason || 'Sem permissão ou conexão ao gravar no Firestore.'
+          );
+          if (manual) showToast('Firestore offline: ' + (health.detail || health.reason), 'error');
+        }
+        return health;
+      }
+      return null;
+    }
+
+    if (btnRecheckQaDb) {
+      btnRecheckQaDb.addEventListener('click', function () {
+        probeValidationFirestore(true);
+      });
+    }
+
     const currentVersionLabel =
       (service.getLatestVersionLabel && service.getLatestVersionLabel()) ||
       service.buildVersion ||
-      'dev 3.3';
+      'dev 3.4';
     const currentVersionSlug = currentVersionLabel.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.-]/g, '');
     const currentVersionFileTag = currentVersionLabel.toLowerCase().replace(/\s+/g, '_');
 
@@ -4891,6 +5197,7 @@
       ? new Set([focusVerParam || 'versao_2_0', focusSubParam])
       : new Set([
           'dev_3_0',
+          'dev3_4_firestore_real',
           'dev3_versao_auditoria',
           'dev3_deploy_ftp',
           'dev3_firestore_chat',
@@ -5023,24 +5330,59 @@
       noteInput.placeholder = 'Observação simples caso algo falhe...';
       noteInput.setAttribute('aria-label', 'Observação para ' + item.title);
 
+      async function persistValidationChange(itemId, status, note, shouldRerender) {
+        setQaSyncStatus(
+          'saving',
+          'Gravando validação no Firestore...',
+          'Aguardando confirmação da nuvem...'
+        );
+        try {
+          const updated = await service.saveValidationItem(itemId, status, note);
+          setQaSyncStatus(
+            'online',
+            'Salvo e sincronizado no Firestore',
+            'Última alteração confirmada em logs_validacao.'
+          );
+          if (shouldRerender) {
+            renderAccordions(updated);
+          } else {
+            itemsCache = updated;
+            updateSummaryAndPreview(itemsCache);
+          }
+        } catch (err) {
+          const msg = (err && err.message) || 'Erro ao gravar validação no Firestore.';
+          setQaSyncStatus('offline', 'Erro ao sincronizar no Firestore (cache local)', msg);
+          showToast(msg, 'error');
+          if (shouldRerender) {
+            renderAccordions(await service.getValidationLogs());
+          }
+        }
+      }
+
       okCheck.addEventListener('change', async function () {
         const nextStatus = okCheck.checked ? 'ok' : 'pending';
-        await service.saveValidationItem(item.id, nextStatus, noteInput.value);
-        renderAccordions(await service.getValidationLogs());
+        await persistValidationChange(item.id, nextStatus, noteInput.value, true);
       });
 
       errCheck.addEventListener('change', async function () {
         const nextStatus = errCheck.checked ? 'error' : 'pending';
-        await service.saveValidationItem(item.id, nextStatus, noteInput.value);
-        renderAccordions(await service.getValidationLogs());
+        await persistValidationChange(item.id, nextStatus, noteInput.value, true);
       });
 
-      noteInput.addEventListener('input', async function () {
+      noteInput.addEventListener('input', function () {
         const target = itemsCache.find(function (i) { return i.id === item.id; });
         const st = target ? target.status : 'pending';
         if (target) target.note = noteInput.value;
-        await service.saveValidationItem(item.id, st, noteInput.value);
         updateSummaryAndPreview(itemsCache);
+
+        const prevTimer = noteSaveTimers.get(item.id);
+        if (prevTimer) clearTimeout(prevTimer);
+        setQaSyncStatus('saving', 'Salvando observação...', 'Aguardando confirmação do Firestore...');
+        const timerId = setTimeout(function () {
+          noteSaveTimers.delete(item.id);
+          persistValidationChange(item.id, st, noteInput.value, false);
+        }, 450);
+        noteSaveTimers.set(item.id, timerId);
       });
 
       controls.appendChild(okLabel);
@@ -5061,13 +5403,19 @@
       const versionStructure = [
         {
           key: 'dev_3_0',
-          title: currentVersionLabel + ' — Versionamento Sequencial, Auditoria & Base dev 3.x',
-          subtitle: 'Entrega atual no topo · Indicador global ' + currentVersionLabel + ', Auditoria do Programador, FTPS e Firestore',
-          note: 'Atualização dev 3.3: botão flutuante e rodapé sincronizados automaticamente com a última subversão (' + currentVersionLabel + ') e nova camada sanfonada "Auditoria do Programador (AI Studio)" no final da validação (mantendo 3.1 e 3.2 preservados).',
+          title: currentVersionLabel + ' — Conexão Real Firestore, Chat Admin & Base dev 3.x',
+          subtitle: 'Entrega atual no topo · Gravação confirmatória Firestore, Chat Online/Offline e mídia/sessão do Chat',
+          note: 'Atualização dev 3.4: gravação real com await e erro visível no Firestore (usuários, patentes, módulos e validação), arquivo firestore.rules versionado, indicador Chat Online/Offline no Admin, sessão persistente do Chat com usuários extras na sala Família e envio real de áudio/foto/vídeo via upload.php (mantendo 3.1, 3.2 e 3.3 preservados).',
           subGroups: [
             {
+              key: 'dev3_4_firestore_real',
+              title: 'Módulo 3.4 — Firestore Real, Indicador Chat Admin & Sessão/Mídia do Chat',
+              subtitle: 'Persistência confirmatória sem falso sucesso, Chat Online/Offline, sala Família e upload real',
+              note: '',
+            },
+            {
               key: 'dev3_versao_auditoria',
-              title: 'Módulo 3.3 — Indicador Global (dev 3.3) & Auditoria do Programador',
+              title: 'Módulo 3.3 — Indicador Global (dev 3.4) & Auditoria do Programador',
               subtitle: 'Numeração sequencial sempre com último subnúmero e diagnóstico técnico do código',
               note: '',
             },
@@ -5403,12 +5751,28 @@
         }
         confirmResetArmed = false;
         resetBtn.textContent = 'Limpar marcações';
-        renderAccordions(await service.resetValidationLogs());
-        showToast('Checklist reiniciado.', 'success');
+        try {
+          setQaSyncStatus('saving', 'Limpando marcações no Firestore...', 'Aguardando confirmação...');
+          renderAccordions(await service.resetValidationLogs());
+          setQaSyncStatus(
+            'online',
+            'Checklist reiniciado no Firestore',
+            'Todas as marcações foram limpas em logs_validacao.'
+          );
+          showToast('Checklist reiniciado no Firestore.', 'success');
+        } catch (err) {
+          const msg = (err && err.message) || 'Erro ao limpar marcações no Firestore.';
+          setQaSyncStatus('offline', 'Falha ao limpar no Firestore (apenas cache local)', msg);
+          showToast(msg, 'error');
+          renderAccordions(await service.getValidationLogs());
+        }
       });
     }
 
-    service.getValidationLogs().then(renderAccordions);
+    service.getValidationLogs().then(function (logs) {
+      renderAccordions(logs);
+      probeValidationFirestore(false);
+    });
   }
 
   // =========================================================================

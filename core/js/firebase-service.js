@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.3)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.4)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
@@ -26,7 +26,7 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const LATEST_DEV_SUBVERSION = '3.3';
+  const LATEST_DEV_SUBVERSION = '3.4';
   const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
@@ -45,6 +45,7 @@
     STICKERS: 'figurinhas_emojis',
     MEDIA_LIBRARY: 'galeria_midias',
     VALIDATION_LOGS: 'logs_validacao',
+    LOGS: 'logs',
   };
 
   // Lista completa das 10 permissões granulares do sistema
@@ -517,7 +518,7 @@
     {
       id: 'alerta_boas_vindas',
       fromUser: 'Sistema QG',
-      message: 'Versão dev 3.3 ativa! Indicador global sincronizado com a última subversão e Auditoria do Programador adicionada na página de validação.',
+      message: 'Versão dev 3.4 ativa! Gravação confirmatória no Firestore, indicador Chat Online/Offline no Admin e melhorias na sessão e mídia do Chat.',
       type: 'info',
       read: false,
       createdAt: new Date().toISOString(),
@@ -1084,6 +1085,41 @@
       note: '',
     },
 
+    // --- dev 3.4 — Conexão Real Firestore, Indicador Chat Admin & Correções do Chat ---
+    {
+      id: 'dev3_4_firestore_real',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_4_firestore_real',
+      subversion: '3.4',
+      title: '[dev 3.4] Gravação real e confirmatória no Firestore (Usuários, Validação e firestore.rules)',
+      description: 'Criar/editar usuário, aprovar cadastros e marcar validacao.html aguardam o Firestore sem falso positivo; falha ou permission-denied exibe erro real na tela.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_4_chat_status_admin',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_4_firestore_real',
+      subversion: '3.4',
+      title: '[dev 3.4] Indicador real "Chat Online / Chat Offline" na Administração do Papai',
+      description: 'Na aba Chats de papai.html, testa conexão real com o banco do chat exibindo bolinha verde (Chat Online) ou vermelha (Chat Offline) com motivo.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_4_chat_session_media',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_4_firestore_real',
+      subversion: '3.4',
+      title: '[dev 3.4] Sessão persistente no Chat, usuários extras na sala Família e áudio/mídia via upload.php',
+      description: 'Sessão preservada entre abas/dispositivos, usuários com perfil "outro" participam da sala Família e áudio/foto/vídeo gravados funcionam com o Firestore ativo.',
+      status: 'pending',
+      note: '',
+    },
+
     // --- dev 3.3 — Indicador de Subversão Global & Auditoria Técnica ---
     {
       id: 'dev3_3_version_badge',
@@ -1333,6 +1369,58 @@
     return global.QGFirestoreBridge || null;
   }
 
+  function ensureFirestoreBridgeReady(timeoutMs) {
+    const existing = getFirestoreBridge();
+    if (existing) return Promise.resolve(existing);
+    if (typeof global.addEventListener !== 'function') {
+      return Promise.resolve(null);
+    }
+    const waitMs = typeof timeoutMs === 'number' ? timeoutMs : 2500;
+    return new Promise(function (resolve) {
+      let settled = false;
+      function finish(val) {
+        if (settled) return;
+        settled = true;
+        global.removeEventListener('qg:firebase-ready', onReady);
+        resolve(val || getFirestoreBridge());
+      }
+      function onReady() {
+        finish(getFirestoreBridge());
+      }
+      global.addEventListener('qg:firebase-ready', onReady);
+      setTimeout(function () {
+        finish(getFirestoreBridge());
+      }, waitMs);
+    });
+  }
+
+  function formatFirestoreError(err) {
+    if (!err) return 'Erro desconhecido no Firestore.';
+    const code = String(err.code || '').toLowerCase();
+    const msg = String(err.message || err || '');
+    if (code.indexOf('permission-denied') !== -1 || msg.toLowerCase().indexOf('missing or insufficient permissions') !== -1) {
+      return 'Permissão negada pelo Firestore (verifique e publique o firestore.rules no Console do Firebase).';
+    }
+    if (code.indexOf('unavailable') !== -1 || code.indexOf('network') !== -1 || msg.toLowerCase().indexOf('offline') !== -1) {
+      return 'Sem comunicação com o servidor do Firebase Firestore (offline ou bloqueio de rede).';
+    }
+    if (code === 'firebase-unavailable') {
+      return msg || 'Bridge do Firebase Firestore não inicializada.';
+    }
+    if (code.indexOf('unauthenticated') !== -1) {
+      return 'Sessão não autenticada pelas regras do Firestore.';
+    }
+    return msg || 'Falha ao comunicar com o Firestore.';
+  }
+
+  function createCloudContingencyError(prefix, err, savedLocally) {
+    const wrapped = new Error(prefix + ': ' + formatFirestoreError(err));
+    wrapped.savedLocally = Boolean(savedLocally);
+    wrapped.firestoreCode = err && err.code ? err.code : '';
+    wrapped.originalError = err;
+    return wrapped;
+  }
+
   function sanitizeForFirestore(value) {
     if (value === null || value === undefined) return value;
     if (typeof value === 'string') {
@@ -1357,38 +1445,136 @@
     return value;
   }
 
-  function syncDocToFirestore(collectionName, docId, data) {
-    const db = getFirestoreBridge();
-    if (!db || !docId) return;
-    try {
-      const clean = sanitizeForFirestore(data);
-      db.collection(collectionName)
-        .doc(String(docId))
-        .set(clean, { merge: true })
-        .catch(function (err) {
-          console.warn('[QGDataService] Aviso Firestore (' + collectionName + '/' + docId + '):', err);
-        });
-    } catch (err) {
-      console.warn('[QGDataService] Erro ao preparar gravação no Firestore:', err);
+  async function syncDocToFirestoreStrict(collectionName, docId, data) {
+    const db = await ensureFirestoreBridgeReady(2500);
+    if (!db) {
+      const noDbErr = new Error('Firebase Firestore não está ativo ou não carregou nesta página.');
+      noDbErr.code = 'firebase-unavailable';
+      throw noDbErr;
     }
+    if (!docId) {
+      throw new Error('Identificador do documento ausente para ' + collectionName + '.');
+    }
+    const clean = sanitizeForFirestore(data);
+    await db.collection(collectionName).doc(String(docId)).set(clean, { merge: true });
+    lastFirestoreHealth = {
+      online: true,
+      detail: 'Conectado ao Firestore',
+      checkedAt: new Date().toISOString(),
+    };
+    return true;
+  }
+
+  async function deleteDocFromFirestoreStrict(collectionName, docId) {
+    const db = await ensureFirestoreBridgeReady(2500);
+    if (!db) {
+      const noDbErr = new Error('Firebase Firestore não está ativo ou não carregou nesta página.');
+      noDbErr.code = 'firebase-unavailable';
+      throw noDbErr;
+    }
+    if (!docId) return false;
+    await db.collection(collectionName).doc(String(docId)).delete();
+    lastFirestoreHealth = {
+      online: true,
+      detail: 'Conectado ao Firestore',
+      checkedAt: new Date().toISOString(),
+    };
+    return true;
+  }
+
+  function syncDocToFirestore(collectionName, docId, data) {
+    syncDocToFirestoreStrict(collectionName, docId, data).catch(function (err) {
+      lastFirestoreHealth = {
+        online: false,
+        detail: formatFirestoreError(err),
+        checkedAt: new Date().toISOString(),
+      };
+      console.warn('[QGDataService] Aviso Firestore (' + collectionName + '/' + docId + '):', err);
+    });
   }
 
   function deleteDocFromFirestore(collectionName, docId) {
-    const db = getFirestoreBridge();
-    if (!db || !docId) return;
-    try {
-      db.collection(collectionName)
-        .doc(String(docId))
-        .delete()
-        .catch(function (err) {
-          console.warn('[QGDataService] Aviso ao excluir no Firestore (' + collectionName + '/' + docId + '):', err);
-        });
-    } catch (err) {
-      console.warn('[QGDataService] Erro ao excluir no Firestore:', err);
-    }
+    deleteDocFromFirestoreStrict(collectionName, docId).catch(function (err) {
+      lastFirestoreHealth = {
+        online: false,
+        detail: formatFirestoreError(err),
+        checkedAt: new Date().toISOString(),
+      };
+      console.warn('[QGDataService] Aviso ao excluir no Firestore (' + collectionName + '/' + docId + '):', err);
+    });
   }
 
   let hubFirestoreStarted = false;
+  let lastFirestoreHealth = {
+    online: false,
+    detail: 'Aguardando verificação...',
+    checkedAt: '',
+  };
+  const hydratedCollections = {};
+  const pendingHydrations = {};
+
+  async function hydrateCollectionFromFirestoreOnce(collectionName) {
+    if (hydratedCollections[collectionName]) return;
+    if (pendingHydrations[collectionName]) {
+      return pendingHydrations[collectionName];
+    }
+    const task = (async function () {
+      const db = await ensureFirestoreBridgeReady(2200);
+      if (!db) return;
+      bindHubFirestoreSnapshots();
+      try {
+        if (collectionName === FIRESTORE_COLLECTIONS.CONFIG) {
+          const docSnap = await db.collection(FIRESTORE_COLLECTIONS.CONFIG).doc('global').get();
+          if (docSnap && docSnap.exists) {
+            const raw = docSnap.data() || {};
+            const data = Object.assign({}, DEFAULT_CONFIG, raw, {
+              version: BUILD_VERSION,
+              developerMode: Boolean(raw.developerMode),
+              officialModules: Object.assign({}, DEFAULT_CONFIG.officialModules, raw.officialModules || {}),
+              moduleStages: Object.assign({}, DEFAULT_CONFIG.moduleStages, raw.moduleStages || {}),
+            });
+            safeWrite(STORAGE_KEYS.CONFIG, data);
+          }
+        } else {
+          const snap = await db.collection(collectionName).get();
+          const remoteList = [];
+          snap.forEach(function (d) {
+            remoteList.push(Object.assign({ id: d.id }, d.data()));
+          });
+          if (collectionName === FIRESTORE_COLLECTIONS.USERS && remoteList.length > 0) {
+            safeWrite(STORAGE_KEYS.USERS, remoteList.map(normalizeUser));
+          } else if (collectionName === FIRESTORE_COLLECTIONS.RANKS && remoteList.length > 0) {
+            safeWrite(STORAGE_KEYS.RANKS, mergeRanksWithDefaults(remoteList));
+          } else if (collectionName === FIRESTORE_COLLECTIONS.VALIDATION_LOGS && remoteList.length > 0) {
+            safeWrite(STORAGE_KEYS.VALIDATION, mergeValidationWithDefaults(remoteList));
+          } else if (collectionName === FIRESTORE_COLLECTIONS.INVITES) {
+            safeWrite(STORAGE_KEYS.INVITES, remoteList);
+          } else if (collectionName === FIRESTORE_COLLECTIONS.DEFAULT_GALLERY) {
+            safeWrite(STORAGE_KEYS.DEFAULT_GALLERY, remoteList);
+          } else if (collectionName === FIRESTORE_COLLECTIONS.ALERTS && remoteList.length > 0) {
+            safeWrite(STORAGE_KEYS.ALERTS, remoteList);
+          }
+        }
+        hydratedCollections[collectionName] = true;
+        lastFirestoreHealth = {
+          online: true,
+          detail: 'Conectado ao Firestore',
+          checkedAt: new Date().toISOString(),
+        };
+      } catch (err) {
+        lastFirestoreHealth = {
+          online: false,
+          detail: formatFirestoreError(err),
+          checkedAt: new Date().toISOString(),
+        };
+        console.warn('[QGDataService] Falha ao hidratar coleção ' + collectionName + ':', err);
+      } finally {
+        delete pendingHydrations[collectionName];
+      }
+    })();
+    pendingHydrations[collectionName] = task;
+    return task;
+  }
 
   function mergeValidationWithDefaults(savedList) {
     const saved = Array.isArray(savedList) ? savedList : [];
@@ -1624,6 +1810,37 @@
     isFirestoreActive: function () {
       return Boolean(getFirestoreBridge());
     },
+    formatFirestoreError: formatFirestoreError,
+    getLastFirestoreHealth: function () {
+      return clone(lastFirestoreHealth);
+    },
+    async checkFirestoreHealth(collectionName) {
+      const targetCol = collectionName || FIRESTORE_COLLECTIONS.USERS;
+      const db = await ensureFirestoreBridgeReady(2500);
+      if (!db) {
+        lastFirestoreHealth = {
+          online: false,
+          detail: 'Bridge do Firebase não carregada.',
+          checkedAt: new Date().toISOString(),
+        };
+        return clone(lastFirestoreHealth);
+      }
+      try {
+        await db.collection(targetCol).limit(1).get();
+        lastFirestoreHealth = {
+          online: true,
+          detail: 'Conectado ao Firestore (' + targetCol + ')',
+          checkedAt: new Date().toISOString(),
+        };
+      } catch (err) {
+        lastFirestoreHealth = {
+          online: false,
+          detail: formatFirestoreError(err),
+          checkedAt: new Date().toISOString(),
+        };
+      }
+      return clone(lastFirestoreHealth);
+    },
 
     // =========================================================================
     // Repositório Unificado (Firestore em tempo real + cache localStorage)
@@ -1632,6 +1849,15 @@
     async getItems(collectionName) {
       ensureSeedData();
       bindHubFirestoreSnapshots();
+      if (
+        collectionName === FIRESTORE_COLLECTIONS.USERS ||
+        collectionName === FIRESTORE_COLLECTIONS.RANKS ||
+        collectionName === FIRESTORE_COLLECTIONS.DEFAULT_GALLERY ||
+        collectionName === FIRESTORE_COLLECTIONS.ALERTS ||
+        collectionName === FIRESTORE_COLLECTIONS.INVITES
+      ) {
+        await hydrateCollectionFromFirestoreOnce(collectionName);
+      }
       const key = resolveKey(collectionName);
       if (collectionName === FIRESTORE_COLLECTIONS.USERS) {
         return safeRead(key, DEFAULT_USERS).map(normalizeUser);
@@ -1652,7 +1878,8 @@
       return Array.isArray(data) ? data : [data];
     },
 
-    async addItem(collectionName, item) {
+    async addItem(collectionName, item, options) {
+      const strict = !options || options.strict !== false;
       const items = await this.getItems(collectionName);
       const now = new Date().toISOString();
       const created = Object.assign({}, item, {
@@ -1663,11 +1890,20 @@
       items.push(created);
       safeWrite(resolveKey(collectionName), items);
       notify(collectionName, items);
-      syncDocToFirestore(collectionName, created.id, created);
+      if (strict) {
+        try {
+          await syncDocToFirestoreStrict(collectionName, created.id, created);
+        } catch (err) {
+          throw createCloudContingencyError('Salvo apenas no cache local (falha ao gravar no Firestore)', err, true);
+        }
+      } else {
+        syncDocToFirestore(collectionName, created.id, created);
+      }
       return clone(created);
     },
 
-    async updateItem(collectionName, id, partial) {
+    async updateItem(collectionName, id, partial, options) {
+      const strict = !options || options.strict !== false;
       const items = await this.getItems(collectionName);
       const idx = items.findIndex(function (entry) { return entry.id === id; });
       if (idx === -1) {
@@ -1679,16 +1915,33 @@
       });
       safeWrite(resolveKey(collectionName), items);
       notify(collectionName, items);
-      syncDocToFirestore(collectionName, items[idx].id, items[idx]);
+      if (strict) {
+        try {
+          await syncDocToFirestoreStrict(collectionName, items[idx].id, items[idx]);
+        } catch (err) {
+          throw createCloudContingencyError('Alteração salva apenas no cache local (falha no Firestore)', err, true);
+        }
+      } else {
+        syncDocToFirestore(collectionName, items[idx].id, items[idx]);
+      }
       return clone(items[idx]);
     },
 
-    async deleteItem(collectionName, id) {
+    async deleteItem(collectionName, id, options) {
+      const strict = !options || options.strict !== false;
       const items = await this.getItems(collectionName);
       const filtered = items.filter(function (entry) { return entry.id !== id; });
       safeWrite(resolveKey(collectionName), filtered);
       notify(collectionName, filtered);
-      deleteDocFromFirestore(collectionName, id);
+      if (strict) {
+        try {
+          await deleteDocFromFirestoreStrict(collectionName, id);
+        } catch (err) {
+          throw createCloudContingencyError('Removido apenas no cache local (falha ao excluir no Firestore)', err, true);
+        }
+      } else {
+        deleteDocFromFirestore(collectionName, id);
+      }
       return true;
     },
 
@@ -1718,25 +1971,51 @@
 
     setSessionUserId(userId) {
       try {
-        if (userId) global.sessionStorage.setItem(SESSION_UID_KEY, userId);
-        else global.sessionStorage.removeItem(SESSION_UID_KEY);
+        if (userId) {
+          global.sessionStorage.setItem(SESSION_UID_KEY, userId);
+        } else {
+          global.sessionStorage.removeItem(SESSION_UID_KEY);
+        }
       } catch (err) {
         console.warn('[QGDataService] sessionStorage indisponível:', err);
+      }
+      try {
+        if (userId) {
+          global.localStorage.setItem(SESSION_UID_KEY, userId);
+        } else {
+          global.localStorage.removeItem(SESSION_UID_KEY);
+        }
+      } catch (err) {
+        console.warn('[QGDataService] localStorage de sessão indisponível:', err);
       }
     },
 
     getSessionUserId() {
+      let uid = '';
       try {
-        return global.sessionStorage.getItem(SESSION_UID_KEY) || '';
+        uid = global.sessionStorage.getItem(SESSION_UID_KEY) || '';
       } catch (err) {
-        return '';
+        uid = '';
       }
+      if (!uid) {
+        try {
+          uid = global.localStorage.getItem(SESSION_UID_KEY) || '';
+          if (uid) {
+            try {
+              global.sessionStorage.setItem(SESSION_UID_KEY, uid);
+            } catch (e) {}
+          }
+        } catch (err) {
+          uid = '';
+        }
+      }
+      return uid;
     },
 
     async getSessionUser() {
       const uid = this.getSessionUserId();
       if (!uid) return null;
-      return this.getUserById(uid);
+      return this.fetchUserByIdWithFallback(uid);
     },
 
     async getActivePresence() {
@@ -1788,6 +2067,7 @@
     async getGlobalConfig() {
       ensureSeedData();
       bindHubFirestoreSnapshots();
+      await hydrateCollectionFromFirestoreOnce(FIRESTORE_COLLECTIONS.CONFIG);
       const saved = safeRead(STORAGE_KEYS.CONFIG, DEFAULT_CONFIG);
       const merged = Object.assign({}, DEFAULT_CONFIG, saved, {
         version: BUILD_VERSION,
@@ -1809,7 +2089,11 @@
       });
       safeWrite(STORAGE_KEYS.CONFIG, next);
       notify(FIRESTORE_COLLECTIONS.CONFIG, next);
-      syncDocToFirestore(FIRESTORE_COLLECTIONS.CONFIG, 'global', next);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.CONFIG, 'global', next);
+      } catch (err) {
+        throw createCloudContingencyError('Configuração salva apenas no cache local (falha no Firestore)', err, true);
+      }
       return clone(next);
     },
 
@@ -1833,7 +2117,7 @@
     async fetchUserByIdWithFallback(id) {
       const targetId = String(id || '').trim();
       if (!targetId) return null;
-      const db = getFirestoreBridge();
+      const db = await ensureFirestoreBridgeReady(2200);
       if (db) {
         try {
           const docSnap = await db.collection(FIRESTORE_COLLECTIONS.USERS).doc(targetId).get();
@@ -1884,21 +2168,42 @@
     },
 
     async addUser(userInput) {
-      const safeUsername = slugifyUsername(userInput.username || userInput.displayName || 'usuario');
+      const existingUsers = await this.getUsers();
+      const kind = userInput.profileKind || 'outro';
+      if (kind === 'miguel' || kind === 'sophia') {
+        const existingSpecial = existingUsers.find(function (u) {
+          return u.profileKind === kind || u.id === kind;
+        });
+        if (existingSpecial) {
+          const labelSpecial = kind === 'miguel' ? 'Miguel' : 'Sophia';
+          throw new Error(
+            'Já existe um cadastro para ' +
+              labelSpecial +
+              '. Clique em "Editar" na lista de integrantes para alterá-lo.'
+          );
+        }
+      }
+
+      const safeUsername = slugifyUsername(userInput.username || userInput.displayName || 'usuario') || generateId('usr');
+      const duplicateUsername = existingUsers.find(function (u) {
+        return String(u.username || '').toLowerCase() === safeUsername.toLowerCase();
+      });
+      if (duplicateUsername) {
+        throw new Error('Já existe um usuário com o login "' + safeUsername + '". Escolha outro nome de usuário.');
+      }
+
       const payload = normalizeUser(
         Object.assign({}, userInput, {
           id:
             userInput.id ||
-            (userInput.profileKind === 'miguel' || userInput.profileKind === 'sophia'
-              ? userInput.profileKind
-              : generateId('usr')),
-          username: safeUsername || generateId('usr'),
+            (kind === 'miguel' || kind === 'sophia' ? kind : generateId('usr')),
+          username: safeUsername,
           displayName: (userInput.displayName || userInput.username || 'Integrante').trim(),
           brawlPassword: String(userInput.brawlPassword || '').trim().toUpperCase().slice(0, 4),
           personalPhotos: Array.isArray(userInput.personalPhotos) ? userInput.personalPhotos : [],
         })
       );
-      return this.addItem(FIRESTORE_COLLECTIONS.USERS, payload);
+      return this.addItem(FIRESTORE_COLLECTIONS.USERS, payload, { strict: true });
     },
 
     async updateUser(id, partial) {
@@ -1909,6 +2214,18 @@
       }
 
       const nextPartial = Object.assign({}, partial);
+      if (Object.prototype.hasOwnProperty.call(nextPartial, 'username') && nextPartial.username) {
+        const safeUsername = slugifyUsername(nextPartial.username);
+        if (safeUsername) {
+          const dup = users.find(function (u) {
+            return u.id !== id && String(u.username || '').toLowerCase() === safeUsername.toLowerCase();
+          });
+          if (dup) {
+            throw new Error('Já existe outro integrante com o login "' + safeUsername + '".');
+          }
+          nextPartial.username = safeUsername;
+        }
+      }
       if (Object.prototype.hasOwnProperty.call(nextPartial, 'brawlPassword')) {
         nextPartial.brawlPassword = String(nextPartial.brawlPassword || '')
           .trim()
@@ -1932,13 +2249,17 @@
       users[idx] = normalized;
       safeWrite(resolveKey(FIRESTORE_COLLECTIONS.USERS), users);
       notify(FIRESTORE_COLLECTIONS.USERS, users);
-      syncDocToFirestore(FIRESTORE_COLLECTIONS.USERS, normalized.id, normalized);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.USERS, normalized.id, normalized);
+      } catch (err) {
+        throw createCloudContingencyError('Usuário salvo apenas no cache local (falha ao gravar no Firestore)', err, true);
+      }
       return clone(normalized);
     },
 
     async deleteUser(id) {
       await this.setUserOffline(id);
-      return this.deleteItem(FIRESTORE_COLLECTIONS.USERS, id);
+      return this.deleteItem(FIRESTORE_COLLECTIONS.USERS, id, { strict: true });
     },
 
     subscribeToUsers(callback) {
@@ -1998,7 +2319,11 @@
       const merged = mergeRanksWithDefaults(ranks);
       safeWrite(STORAGE_KEYS.RANKS, merged);
       notify(FIRESTORE_COLLECTIONS.RANKS, merged);
-      syncDocToFirestore(FIRESTORE_COLLECTIONS.RANKS, created.id, created);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.RANKS, created.id, created);
+      } catch (err) {
+        throw createCloudContingencyError('Patente salva apenas no cache local (falha no Firestore)', err, true);
+      }
       return clone(created);
     },
 
@@ -2088,13 +2413,13 @@
       });
       safeWrite(STORAGE_KEYS.RANKS, nextRanks);
       notify(FIRESTORE_COLLECTIONS.RANKS, nextRanks);
-      syncDocToFirestore(FIRESTORE_COLLECTIONS.RANKS, updatedRank.id, updatedRank);
 
       const users = await this.getUsers();
       let updatedUsersCount = 0;
       let clearedExceptionsCount = 0;
       let keptExceptionsCount = 0;
       let removedPermsCount = 0;
+      const usersToSync = [];
 
       const nextUsers = users.map(function (user) {
         if (user.rank !== updatedRank.id) return user;
@@ -2145,12 +2470,23 @@
           updatedAt: nowIso,
         });
 
-        syncDocToFirestore(FIRESTORE_COLLECTIONS.USERS, updatedUser.id, updatedUser);
+        usersToSync.push(updatedUser);
         return updatedUser;
       });
 
       safeWrite(STORAGE_KEYS.USERS, nextUsers);
       notify(FIRESTORE_COLLECTIONS.USERS, nextUsers);
+
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.RANKS, updatedRank.id, updatedRank);
+        await Promise.all(
+          usersToSync.map(function (u) {
+            return syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.USERS, u.id, u);
+          })
+        );
+      } catch (err) {
+        throw createCloudContingencyError('Patente e usuários salvos apenas no cache local (falha no Firestore)', err, true);
+      }
 
       return {
         mode: mode,
@@ -2498,14 +2834,18 @@
     canUserSeeRoomInLobby(room, user) {
       if (!room || !user) return false;
       if (room.status === 'expired') return false;
+      if (user.approvalStatus === 'pending') return false;
       const kind = user.profileKind || '';
       const isPapai = user.rank === 'General' || kind === 'papai';
+      if (isPapai) return true;
       if (room.isFixed) {
+        if (room.id === 'sala_familia' || room.slug === 'familia') {
+          return true;
+        }
         if (!Array.isArray(room.visibleTo) || room.visibleTo.length === 0) return true;
         return Boolean(kind && room.visibleTo.indexOf(kind) !== -1);
       }
       if (!room.isPrivate) return true;
-      if (isPapai) return true;
       if (room.createdById === user.id) return true;
       const invited = Array.isArray(room.invitedUserIds) ? room.invitedUserIds : [];
       const participants = Array.isArray(room.participants) ? room.participants : [];
@@ -2891,8 +3231,9 @@
         });
 
       const fixedChatsMedia = {};
-      if (isPapai || kind === 'miguel') fixedChatsMedia.sala_familia = [];
-      if (isPapai || kind === 'sophia') fixedChatsMedia.sala_familia = [];
+      if (isPapai || kind === 'miguel' || kind === 'sophia' || kind === 'outro') {
+        fixedChatsMedia.sala_familia = [];
+      }
       if (isPapai || kind === 'miguel') fixedChatsMedia.sala_miguel = [];
       if (isPapai || kind === 'sophia') fixedChatsMedia.sala_sophia = [];
 
@@ -2909,7 +3250,7 @@
         if (item.roomId === 'sala_familia' || item.roomId === 'sala_miguel' || item.roomId === 'sala_sophia') {
           const allowedFixed =
             isPapai ||
-            (item.roomId === 'sala_familia' && (kind === 'miguel' || kind === 'sophia')) ||
+            (item.roomId === 'sala_familia' && (kind === 'miguel' || kind === 'sophia' || kind === 'outro')) ||
             (item.roomId === 'sala_miguel' && kind === 'miguel') ||
             (item.roomId === 'sala_sophia' && kind === 'sophia');
           if (allowedFixed && fixedChatsMedia[item.roomId]) {
@@ -2999,17 +3340,20 @@
       }
 
       const list = safeRead(STORAGE_KEYS.MEDIA_LIBRARY, []);
+      let updatedEntry = null;
       const next = list.map(function (entry) {
         if (entry.id !== item.id) return entry;
         const hidden = Array.isArray(entry.hiddenForUserIds) ? entry.hiddenForUserIds.slice() : [];
         const pos = hidden.indexOf(targetUserId);
         if (pos === -1) hidden.push(targetUserId);
         else hidden.splice(pos, 1);
-        return Object.assign({}, entry, { hiddenForUserIds: hidden });
+        updatedEntry = Object.assign({}, entry, { hiddenForUserIds: hidden });
+        return updatedEntry;
       });
       safeWrite(STORAGE_KEYS.MEDIA_LIBRARY, next);
       notify(FIRESTORE_COLLECTIONS.MEDIA_LIBRARY, next);
 
+      let updatedMsg = null;
       if (item.messageId) {
         const msgs = safeRead(STORAGE_KEYS.CHAT_MESSAGES, []);
         const nextMsgs = msgs.map(function (m) {
@@ -3018,10 +3362,22 @@
           const pos = hidden.indexOf(targetUserId);
           if (pos === -1) hidden.push(targetUserId);
           else hidden.splice(pos, 1);
-          return Object.assign({}, m, { hiddenForUserIds: hidden });
+          updatedMsg = Object.assign({}, m, { hiddenForUserIds: hidden });
+          return updatedMsg;
         });
         safeWrite(STORAGE_KEYS.CHAT_MESSAGES, nextMsgs);
         notify(FIRESTORE_COLLECTIONS.CHAT_MESSAGES, nextMsgs);
+      }
+
+      try {
+        if (updatedEntry) {
+          await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.MEDIA_LIBRARY, updatedEntry.id, updatedEntry);
+        }
+        if (updatedMsg) {
+          await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.CHAT_MESSAGES, updatedMsg.id, updatedMsg);
+        }
+      } catch (err) {
+        throw createCloudContingencyError('Ocultação aplicada apenas localmente (falha no Firestore)', err, true);
       }
       return true;
     },
@@ -3047,6 +3403,15 @@
         const nextMsgs = msgs.filter(function (m) { return m.id !== item.messageId; });
         safeWrite(STORAGE_KEYS.CHAT_MESSAGES, nextMsgs);
         notify(FIRESTORE_COLLECTIONS.CHAT_MESSAGES, nextMsgs);
+      }
+
+      try {
+        await deleteDocFromFirestoreStrict(FIRESTORE_COLLECTIONS.MEDIA_LIBRARY, item.id);
+        if (item.messageId) {
+          await deleteDocFromFirestoreStrict(FIRESTORE_COLLECTIONS.CHAT_MESSAGES, item.messageId);
+        }
+      } catch (err) {
+        throw createCloudContingencyError('Mídia excluída apenas localmente (falha no Firestore)', err, true);
       }
       return true;
     },
@@ -3090,6 +3455,7 @@
     async getValidationLogs() {
       ensureSeedData();
       bindHubFirestoreSnapshots();
+      await hydrateCollectionFromFirestoreOnce(FIRESTORE_COLLECTIONS.VALIDATION_LOGS);
       const saved = safeRead(STORAGE_KEYS.VALIDATION, DEFAULT_VALIDATION_ITEMS);
       return mergeValidationWithDefaults(saved);
     },
@@ -3105,7 +3471,11 @@
       });
       safeWrite(STORAGE_KEYS.VALIDATION, items);
       notify(FIRESTORE_COLLECTIONS.VALIDATION_LOGS, items);
-      syncDocToFirestore(FIRESTORE_COLLECTIONS.VALIDATION_LOGS, items[idx].id, items[idx]);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.VALIDATION_LOGS, items[idx].id, items[idx]);
+      } catch (err) {
+        throw createCloudContingencyError('Marcação salva apenas no cache local (falha ao gravar no Firestore)', err, true);
+      }
       return clone(items[idx]);
     },
 
@@ -3113,9 +3483,15 @@
       const fresh = clone(DEFAULT_VALIDATION_ITEMS);
       safeWrite(STORAGE_KEYS.VALIDATION, fresh);
       notify(FIRESTORE_COLLECTIONS.VALIDATION_LOGS, fresh);
-      fresh.forEach(function (item) {
-        syncDocToFirestore(FIRESTORE_COLLECTIONS.VALIDATION_LOGS, item.id, item);
-      });
+      try {
+        await Promise.all(
+          fresh.map(function (item) {
+            return syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.VALIDATION_LOGS, item.id, item);
+          })
+        );
+      } catch (err) {
+        throw createCloudContingencyError('Checklist limpo apenas no cache local (falha ao gravar no Firestore)', err, true);
+      }
       return fresh;
     },
   };
