@@ -34,15 +34,19 @@ jobs:
           cp -r core _deploy_stage/core
           cp -r modulos _deploy_stage/modulos
 
-          rm -f _deploy_stage/assets/logs/*.txt
+          # Remove arquivos ocultos/temporários de 0 byte (.gitkeep, .DS_Store, .env*) e pastas vazias
+          # para evitar abertura desnecessária de data sockets e erro 425 no servidor FTP
+          rm -rf _deploy_stage/assets/logs
+          find _deploy_stage -name ".gitkeep" -delete
           find _deploy_stage -name ".DS_Store" -delete
           find _deploy_stage -name ".env*" -delete
+          find _deploy_stage -type d -empty -delete
 
           echo "Arquivos prontos para envio em dev.qgdopapai.com.br:"
           find _deploy_stage -type f | sort
           echo "Total de arquivos: $(find _deploy_stage -type f | wc -l)"
 
-      - name: Tentativa 1 — Enviar arquivos via FTPS
+      - name: Tentativa 1 — Enviar arquivos via FTPS (sem .gitkeep nem pastas vazias)
         id: ftp_try_1
         continue-on-error: true
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -58,7 +62,8 @@ jobs:
           log-level: standard
           dangerous-clean-slate: false
           exclude: |
-            **/.git/**
+            **/.git*
+            **/.git*/**
             **/.github/**
             **/.aistudio/**
             **/node_modules/**
@@ -67,9 +72,9 @@ jobs:
             **/src/**
             **/public/**
             **/uploads/**
-            **/assets/logs/*.txt
+            **/assets/logs/**
+            **/.DS_Store
             **/.env*
-            **/.gitignore
             **/bun.lock
             **/metadata.json
             **/package.json
@@ -82,7 +87,7 @@ jobs:
         if: steps.ftp_try_1.outcome == 'failure'
         run: sleep 10
 
-      - name: Tentativa 2 — Reenviar arquivos via FTPS
+      - name: Tentativa 2 — Fallback para FTP padrão (evita recusa TLS 425 no canal de dados)
         id: ftp_try_2
         if: steps.ftp_try_1.outcome == 'failure'
         continue-on-error: true
@@ -93,13 +98,13 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
           local-dir: ./_deploy_stage/
-          protocol: ftps
-          security: loose
+          protocol: ftp
           timeout: 300000
           log-level: standard
           dangerous-clean-slate: false
           exclude: |
-            **/.git/**
+            **/.git*
+            **/.git*/**
             **/.github/**
             **/.aistudio/**
             **/node_modules/**
@@ -108,9 +113,9 @@ jobs:
             **/src/**
             **/public/**
             **/uploads/**
-            **/assets/logs/*.txt
+            **/assets/logs/**
+            **/.DS_Store
             **/.env*
-            **/.gitignore
             **/bun.lock
             **/metadata.json
             **/package.json
@@ -123,7 +128,7 @@ jobs:
         if: steps.ftp_try_1.outcome == 'failure' && steps.ftp_try_2.outcome == 'failure'
         run: sleep 20
 
-      - name: Tentativa 3 — Última tentativa de envio via FTPS
+      - name: Tentativa 3 — Última tentativa via FTP padrão (log detalhado)
         if: steps.ftp_try_1.outcome == 'failure' && steps.ftp_try_2.outcome == 'failure'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -132,13 +137,13 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
           local-dir: ./_deploy_stage/
-          protocol: ftps
-          security: loose
+          protocol: ftp
           timeout: 300000
           log-level: verbose
           dangerous-clean-slate: false
           exclude: |
-            **/.git/**
+            **/.git*
+            **/.git*/**
             **/.github/**
             **/.aistudio/**
             **/node_modules/**
@@ -147,9 +152,9 @@ jobs:
             **/src/**
             **/public/**
             **/uploads/**
-            **/assets/logs/*.txt
+            **/assets/logs/**
+            **/.DS_Store
             **/.env*
-            **/.gitignore
             **/bun.lock
             **/metadata.json
             **/package.json
