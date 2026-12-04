@@ -26,7 +26,7 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const BUILD_VERSION = 'versao_v2.1';
+  const BUILD_VERSION = 'dev 3.0';
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
   const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -516,7 +516,7 @@
     {
       id: 'alerta_boas_vindas',
       fromUser: 'Sistema QG',
-      message: 'Build versao_v2.1 ativa! Hub Central e Módulos separados, Firebase Firestore conectado (qgdopapai-com-br) e caminhos 100% relativos.',
+      message: 'Versão dev 3.0 ativa! Deploy FTPS estabilizado para dev.qgdopapai.com.br, Hub e Módulos separados, Firebase Firestore conectado (qgdopapai-com-br) e caminhos 100% relativos.',
       type: 'info',
       read: false,
       createdAt: new Date().toISOString(),
@@ -1079,6 +1079,74 @@
       subversion: '2.1',
       title: '[2.1] Módulo Rotinas — Estágio, ativação e aviso amigável no usuário',
       description: 'Controlado pelo Admin com estágio editável, ativação/desativação em qg_config e aviso amigável no ambiente do usuário.',
+      status: 'pending',
+      note: '',
+    },
+
+    // --- dev 3.0 — Estabilização Deploy FTP, Firestore, Chat & Validação ---
+    {
+      id: 'dev3_ftp_complete_upload',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_deploy_ftp',
+      subversion: '3.0',
+      title: '[dev 3.0] Deploy FTP completo e estável no dev.qgdopapai.com.br sem erro ECONNRESET',
+      description: 'Workflow .github/workflows/deploy-ftp.yml usando protocol: ftps, security: loose, timeout 300s, retentativas automáticas e envio limpo sem node_modules/dist/.git.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_all_folders_pages',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_deploy_ftp',
+      subversion: '3.0',
+      title: '[dev 3.0] Todas as páginas e pastas carregando no dev.qgdopapai.com.br (caminhos relativos)',
+      description: 'Verificar abertura de index.html, lobby.html, papai.html, usuario.html, validacao.html, assets/, core/ e modulos/ sem arquivos ausentes.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_version_badge',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_deploy_ftp',
+      subversion: '3.0',
+      title: '[dev 3.0] Indicador de versão e botão flutuante global exibindo "dev 3.0"',
+      description: 'Confirmar o rótulo dev 3.0 nos rodapés e no botão flutuante em todas as telas do Hub e do Chat, abrindo a seção dev 3.0 no topo da validação.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_firestore_sync',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_firestore_chat',
+      subversion: '3.0',
+      title: '[dev 3.0] Persistência em tempo real no Firestore sem cookies locais nem mídia pesada no banco',
+      description: 'Usuários, permissões, configurações, módulos, presença e mensagens sincronizando normalmente no projeto qgdopapai-com-br.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_chat_camera_audio',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_firestore_chat',
+      subversion: '3.0',
+      title: '[dev 3.0] Chat isolado em ./modulos/chat/ com câmera e áudio funcionando',
+      description: 'Validar entrada nas salas, envio de texto, figurinhas/emojis, foto pela câmera/galeria e gravação/envio de áudio.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_validation_logs',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_firestore_chat',
+      subversion: '3.0',
+      title: '[dev 3.0] Salvamento das marcações no Firestore e geração do log/prompt em texto (.txt)',
+      description: 'Marcar Funcionando / Com Problema, conferir persistência em logs_validacao, copiar log para IA e salvar/baixar arquivo .txt.',
       status: 'pending',
       note: '',
     },

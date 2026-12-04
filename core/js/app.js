@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Controladores de Interface do Hub Central (versao_v2.1 · Vanilla JS)
+ * QG do Papai — Controladores de Interface do Hub Central (dev 3.0 · Vanilla JS)
  *
  * Toda persistência do Hub passa por window.QGDataService (core/js/firebase-service.js),
  * enquanto o módulo de chat isolado usa ./modulos/chat/ e window.QGChatRepository.
@@ -4868,10 +4868,9 @@
     const openLayers = focusSubParam
       ? new Set([focusVerParam || 'versao_2_0', focusSubParam])
       : new Set([
-          'versao_2_0',
-          'v2_layout_estrutura',
-          'v2_usuarios_permissoes',
-          'v2_modulos_qg',
+          'dev_3_0',
+          'dev3_deploy_ftp',
+          'dev3_firestore_chat',
         ]);
     if (focusVerParam) openLayers.add(focusVerParam);
     if (focusSubParam) openLayers.add(focusSubParam);
@@ -4879,12 +4878,14 @@
 
     function resolveItemVersionGroup(item) {
       if (item.versionGroup) return item.versionGroup;
+      if (item.moduleGroup === 'modulo_5') return 'dev_3_0';
       if (item.moduleGroup === 'modulo_4') return 'versao_2_0';
       return 'versao_1_0';
     }
 
     function resolveItemSubGroup(item) {
       if (item.subGroup) return item.subGroup;
+      if (item.moduleGroup === 'modulo_5') return 'dev3_deploy_ftp';
       if (item.moduleGroup === 'modulo_4') return 'v2_layout_estrutura';
       if (item.moduleGroup === 'modulo_1') return 'modulo_1';
       if (item.moduleGroup === 'modulo_3') return 'modulo_3';
@@ -4895,14 +4896,17 @@
       const broken = (items || []).filter(function (i) { return i.status === 'error'; });
       if (broken.length === 0) return '';
       const lines = [
-        'LOG DE CORREÇÕES — QG DO PAPAI (versao_v2.1)',
+        'LOG DE CORREÇÕES — QG DO PAPAI (dev 3.0)',
         'Por favor, corrija os itens marcados com problema na validação:',
         '',
       ];
       broken.forEach(function (item, idx) {
         const note = (item.note || '').trim() || 'Sem observação adicional.';
+        const verGroup = resolveItemVersionGroup(item);
         const modLabel =
-          resolveItemVersionGroup(item) === 'versao_2_0'
+          verGroup === 'dev_3_0'
+            ? 'dev 3.0'
+            : verGroup === 'versao_2_0'
             ? 'Versão 2.0'
             : item.moduleGroup === 'modulo_1'
             ? 'Versão 1.0 · Módulo 1.0'
@@ -4919,7 +4923,7 @@
       const errorText = buildErrorPrompt(items);
       if (errorText) return errorText;
       const lines = [
-        'RELATÓRIO DE VALIDAÇÃO — QG DO PAPAI (versao_v2.1)',
+        'RELATÓRIO DE VALIDAÇÃO — QG DO PAPAI (dev 3.0)',
         'Data: ' + new Date().toLocaleString('pt-BR'),
         'Modo de dados: ' +
           (service.isFirestoreActive && service.isFirestoreActive()
@@ -5030,12 +5034,32 @@
       updateSummaryAndPreview(itemsCache);
       if (!accordionContainer) return;
 
-      // Versão mais recente sempre no topo (Versão 2.0 primeiro, Versão 1.0 congelada abaixo)
+      // Versão mais recente sempre no topo (dev 3.0 primeiro, Versão 2.0 abaixo e Versão 1.0 congelada no final)
       const versionStructure = [
+        {
+          key: 'dev_3_0',
+          title: 'dev 3.0 — Estabilização Deploy FTP & Ambiente dev.qgdopapai.com.br',
+          subtitle: 'Entrega atual no topo · FTPS estável, envio completo, Firestore, Chat e logs',
+          note: 'Atualização dev 3.0: workflow .github/workflows/deploy-ftp.yml estabilizado com protocol: ftps, security: loose, timeout estendido, exclusão de pastas de desenvolvimento e retentativas automáticas contra ECONNRESET (data socket), preservando caminhos 100% relativos, Firestore e câmera/áudio do chat.',
+          subGroups: [
+            {
+              key: 'dev3_deploy_ftp',
+              title: 'Módulo 3.1 — Deploy FTP Estável & Estrutura em dev.qgdopapai.com.br',
+              subtitle: 'Envio completo sem ECONNRESET, carregamento de páginas/pastas e indicador dev 3.0',
+              note: '',
+            },
+            {
+              key: 'dev3_firestore_chat',
+              title: 'Módulo 3.2 — Firestore, Câmera/Áudio do Chat & Logs de Validação',
+              subtitle: 'Persistência no Firebase, câmera e áudio no chat isolado e exportação de log',
+              note: '',
+            },
+          ],
+        },
         {
           key: 'versao_2_0',
           title: 'Versão 2.0 — Hub Modular, Usuário Único & Módulos (versao_v2.1)',
-          subtitle: 'Entrega atual no topo · Numeração sequencial dentro da Versão 2.0',
+          subtitle: 'Entrega anterior preservada · Numeração sequencial dentro da Versão 2.0',
           note: 'Atualização versao_v2.1: Google Meet padronizado em 1º lugar (Chat em 2º) com expansão em cascata, Jogos movido para Módulos do QG com aviso explicativo amigável, limpeza do Lobby, painel de administração por módulo (Estágio, Ativação e Validação) e Versão 1.0 congelada.',
           subGroups: [
             {
@@ -5282,7 +5306,7 @@
         const logs = await service.getValidationLogs();
         const compiled = buildErrorPrompt(logs);
         if (!compiled) {
-          showToast('Nenhum item marcado com problema! Tudo certo na versao_v2.1.', 'success');
+          showToast('Nenhum item marcado com problema! Tudo certo na dev 3.0.', 'success');
           return;
         }
         if (previewEl) previewEl.value = compiled;
@@ -5308,7 +5332,7 @@
               'X-Requested-With': 'XMLHttpRequest',
             },
             body: JSON.stringify({
-              version: 'versao_v2.1',
+              version: 'dev_3_0',
               content: content,
             }),
           });
@@ -5328,12 +5352,12 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'log_versao_v2.1.txt';
+        link.download = 'log_dev_3.0.txt';
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-        showToast('Arquivo log_versao_v2.1.txt baixado localmente.', 'success');
+        showToast('Arquivo log_dev_3.0.txt baixado localmente.', 'success');
       });
     }
 

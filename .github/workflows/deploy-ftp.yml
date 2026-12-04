@@ -12,25 +12,53 @@ concurrency:
 
 jobs:
   ftp-deploy:
-    name: Publicar em qgdopapai.com.br
+    name: Publicar em dev.qgdopapai.com.br
     runs-on: ubuntu-latest
 
     steps:
       - name: Baixar código do repositório
         uses: actions/checkout@v4
 
-      - name: Enviar arquivos do site via FTP
+      - name: Preparar pacote limpo para publicação
+        run: |
+          rm -rf _deploy_stage
+          mkdir -p _deploy_stage
+
+          for page in index.html lobby.html papai.html usuario.html validacao.html miguel.html sophia.html chat.html sala-de-comando.html upload.php; do
+            if [ -f "$page" ]; then
+              cp "$page" _deploy_stage/
+            fi
+          done
+
+          cp -r assets _deploy_stage/assets
+          cp -r core _deploy_stage/core
+          cp -r modulos _deploy_stage/modulos
+
+          rm -f _deploy_stage/assets/logs/*.txt
+          find _deploy_stage -name ".DS_Store" -delete
+          find _deploy_stage -name ".env*" -delete
+
+          echo "Arquivos prontos para envio em dev.qgdopapai.com.br:"
+          find _deploy_stage -type f | sort
+          echo "Total de arquivos: $(find _deploy_stage -type f | wc -l)"
+
+      - name: Tentativa 1 — Enviar arquivos via FTPS
+        id: ftp_try_1
+        continue-on-error: true
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          local-dir: ./
+          local-dir: ./_deploy_stage/
+          protocol: ftps
+          security: loose
+          timeout: 300000
+          log-level: standard
           dangerous-clean-slate: false
           exclude: |
-            **/.git*
-            **/.git*/**
+            **/.git/**
             **/.github/**
             **/.aistudio/**
             **/node_modules/**
@@ -40,12 +68,92 @@ jobs:
             **/public/**
             **/uploads/**
             **/assets/logs/*.txt
-            .env*
-            .gitignore
-            bun.lock
-            metadata.json
-            package.json
-            package-lock.json
-            tsconfig.json
-            vite.config.ts
-            README.md
+            **/.env*
+            **/.gitignore
+            **/bun.lock
+            **/metadata.json
+            **/package.json
+            **/package-lock.json
+            **/tsconfig.json
+            **/vite.config.ts
+            **/*.md
+
+      - name: Aguardar antes da tentativa 2
+        if: steps.ftp_try_1.outcome == 'failure'
+        run: sleep 10
+
+      - name: Tentativa 2 — Reenviar arquivos via FTPS
+        id: ftp_try_2
+        if: steps.ftp_try_1.outcome == 'failure'
+        continue-on-error: true
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          local-dir: ./_deploy_stage/
+          protocol: ftps
+          security: loose
+          timeout: 300000
+          log-level: standard
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git/**
+            **/.github/**
+            **/.aistudio/**
+            **/node_modules/**
+            **/dist/**
+            **/build/**
+            **/src/**
+            **/public/**
+            **/uploads/**
+            **/assets/logs/*.txt
+            **/.env*
+            **/.gitignore
+            **/bun.lock
+            **/metadata.json
+            **/package.json
+            **/package-lock.json
+            **/tsconfig.json
+            **/vite.config.ts
+            **/*.md
+
+      - name: Aguardar antes da tentativa 3
+        if: steps.ftp_try_1.outcome == 'failure' && steps.ftp_try_2.outcome == 'failure'
+        run: sleep 20
+
+      - name: Tentativa 3 — Última tentativa de envio via FTPS
+        if: steps.ftp_try_1.outcome == 'failure' && steps.ftp_try_2.outcome == 'failure'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          local-dir: ./_deploy_stage/
+          protocol: ftps
+          security: loose
+          timeout: 300000
+          log-level: verbose
+          dangerous-clean-slate: false
+          exclude: |
+            **/.git/**
+            **/.github/**
+            **/.aistudio/**
+            **/node_modules/**
+            **/dist/**
+            **/build/**
+            **/src/**
+            **/public/**
+            **/uploads/**
+            **/assets/logs/*.txt
+            **/.env*
+            **/.gitignore
+            **/bun.lock
+            **/metadata.json
+            **/package.json
+            **/package-lock.json
+            **/tsconfig.json
+            **/vite.config.ts
+            **/*.md

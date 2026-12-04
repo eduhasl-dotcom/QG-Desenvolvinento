@@ -18,6 +18,7 @@ $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowedOrigins = [
     'https://qgdopapai.com.br',
     'https://www.qgdopapai.com.br',
+    'https://dev.qgdopapai.com.br',
     'https://chat.qgdopapai.com.br',
     'https://jogos.qgdopapai.com.br',
 ];

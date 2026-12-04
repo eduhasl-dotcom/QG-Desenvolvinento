@@ -2,6 +2,7 @@
 node_modules/
 dist/
 build/
+_deploy_stage/
 coverage/
 
 # Arquivos de ambiente e segredos locais

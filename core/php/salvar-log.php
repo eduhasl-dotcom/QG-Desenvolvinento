@@ -1,9 +1,9 @@
 <?php
 /**
- * QG do Papai — Endpoint Leve de Logs (.txt) (versao_v2.1)
+ * QG do Papai — Endpoint Leve de Logs (.txt) (dev 3.0)
  *
  * Grava arquivos .txt do log de validação dentro de ../../assets/logs/
- * quando hospedado em servidor PHP (qgdopapai.com.br).
+ * quando hospedado em servidor PHP (qgdopapai.com.br / dev.qgdopapai.com.br).
  */
 
 declare(strict_types=1);
@@ -14,6 +14,7 @@ $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $allowedOrigins = [
     'https://qgdopapai.com.br',
     'https://www.qgdopapai.com.br',
+    'https://dev.qgdopapai.com.br',
     'https://chat.qgdopapai.com.br',
     'https://jogos.qgdopapai.com.br',
 ];
@@ -47,8 +48,8 @@ $content = is_array($parsed)
     ? (string) ($parsed['content'] ?? '')
     : (string) ($_POST['content'] ?? '');
 $version = is_array($parsed)
-    ? (string) ($parsed['version'] ?? 'versao_v2.1')
-    : (string) ($_POST['version'] ?? 'versao_v2.1');
+    ? (string) ($parsed['version'] ?? 'dev_3_0')
+    : (string) ($_POST['version'] ?? 'dev_3_0');
 
 $content = trim($content);
 if ($content === '') {
@@ -69,7 +70,7 @@ if ($realLogsDir === false) {
     respondJson(500, ['ok' => false, 'error' => 'Pasta assets/logs indisponível.']);
 }
 
-$safeVersion = preg_replace('/[^a-zA-Z0-9_.-]/', '_', $version) ?? 'versao_v2.1';
+$safeVersion = preg_replace('/[^a-zA-Z0-9_.-]/', '_', $version) ?? 'dev_3_0';
 $fileName = 'log_' . $safeVersion . '_' . date('Ymd_His') . '.txt';
 $targetPath = $realLogsDir . DIRECTORY_SEPARATOR . $fileName;
 
