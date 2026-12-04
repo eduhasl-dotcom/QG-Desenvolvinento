@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.0)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.3)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
@@ -26,7 +26,8 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const BUILD_VERSION = 'dev 3.0';
+  const LATEST_DEV_SUBVERSION = '3.3';
+  const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
   const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -516,7 +517,7 @@
     {
       id: 'alerta_boas_vindas',
       fromUser: 'Sistema QG',
-      message: 'Versão dev 3.0 ativa! Deploy FTPS estabilizado para dev.qgdopapai.com.br, Hub e Módulos separados, Firebase Firestore conectado (qgdopapai-com-br) e caminhos 100% relativos.',
+      message: 'Versão dev 3.3 ativa! Indicador global sincronizado com a última subversão e Auditoria do Programador adicionada na página de validação.',
       type: 'info',
       read: false,
       createdAt: new Date().toISOString(),
@@ -1083,6 +1084,30 @@
       note: '',
     },
 
+    // --- dev 3.3 — Indicador de Subversão Global & Auditoria Técnica ---
+    {
+      id: 'dev3_3_version_badge',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_versao_auditoria',
+      subversion: '3.3',
+      title: '[dev 3.3] Botão flutuante e rodapé exibindo sempre a última subversão (dev 3.3)',
+      description: 'Confirmar que o botão flutuante global e os rodapés em todas as telas exibem exatamente dev 3.3 (e acompanham automaticamente próximas subversões).',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_3_auditoria_programador',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_versao_auditoria',
+      subversion: '3.3',
+      title: '[dev 3.3] Camada sanfonada "Auditoria do Programador (AI Studio)" no final da validacao.html',
+      description: 'Conferir a nova seção sanfonada no fim de validacao.html com diagnóstico real do código (funcionando, falhando e pendente), independente dos checkboxes.',
+      status: 'pending',
+      note: '',
+    },
+
     // --- dev 3.0 — Estabilização Deploy FTP, Firestore, Chat & Validação ---
     {
       id: 'dev3_ftp_complete_upload',
@@ -1112,8 +1137,8 @@
       versionGroup: 'dev_3_0',
       subGroup: 'dev3_deploy_ftp',
       subversion: '3.0',
-      title: '[dev 3.0] Indicador de versão e botão flutuante global exibindo "dev 3.0"',
-      description: 'Confirmar o rótulo dev 3.0 nos rodapés e no botão flutuante em todas as telas do Hub e do Chat, abrindo a seção dev 3.0 no topo da validação.',
+      title: '[dev 3.0] Indicador de versão e botão flutuante global abrindo a validação no topo',
+      description: 'Confirmar o link de versão nos rodapés e no botão flutuante em todas as telas do Hub e do Chat, abrindo a seção dev mais recente no topo da validação.',
       status: 'pending',
       note: '',
     },
@@ -1587,7 +1612,8 @@
 
   const QGDataService = {
     mode: getFirestoreBridge() ? 'firestore+localStorage' : 'localStorage',
-    buildVersion: BUILD_VERSION,
+    buildVersion: resolveLatestDevVersionLabel(),
+    getLatestVersionLabel: resolveLatestDevVersionLabel,
     collections: FIRESTORE_COLLECTIONS,
     ranks: RANKS,
     permissionsCatalog: PERMISSIONS_CATALOG,
@@ -3175,6 +3201,56 @@
       reader.onerror = function () { reject(new Error('Falha ao ler arquivo de mídia.')); };
       reader.readAsDataURL(file);
     });
+  }
+
+  function compareSubversionTuple(a, b) {
+    const partsA = String(a || '0').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    const partsB = String(b || '0').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+    const len = Math.max(partsA.length, partsB.length);
+    for (let i = 0; i < len; i += 1) {
+      const va = partsA[i] || 0;
+      const vb = partsB[i] || 0;
+      if (va !== vb) return va - vb;
+    }
+    return 0;
+  }
+
+  function resolveLatestDevVersionLabel() {
+    let latest = LATEST_DEV_SUBVERSION;
+    if (Array.isArray(DEFAULT_VALIDATION_ITEMS)) {
+      DEFAULT_VALIDATION_ITEMS.forEach(function (item) {
+        if (item && item.versionGroup === 'dev_3_0' && item.subversion) {
+          if (compareSubversionTuple(item.subversion, latest) > 0) {
+            latest = String(item.subversion);
+          }
+        }
+      });
+    }
+    return 'dev ' + latest;
+  }
+
+  function syncGlobalVersionIndicators() {
+    if (typeof document === 'undefined') return;
+    const versionLabel = resolveLatestDevVersionLabel();
+    document.querySelectorAll('.version-link').forEach(function (el) {
+      el.textContent = versionLabel;
+      if (el.hasAttribute('title')) {
+        el.setAttribute('title', 'Abrir validação ' + versionLabel);
+      }
+    });
+    document.querySelectorAll('.floating-version-btn').forEach(function (btn) {
+      const span = btn.querySelector('span');
+      if (span) span.textContent = versionLabel;
+      btn.setAttribute('aria-label', 'Abrir checklist de validação ' + versionLabel);
+    });
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', syncGlobalVersionIndicators);
+    } else {
+      syncGlobalVersionIndicators();
+    }
   }
 
   global.QGDataService = QGDataService;

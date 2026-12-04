@@ -3825,3 +3825,116 @@ textarea {
   flex: 1 1 160px;
 }
 
+/* ==========================================================================
+   9. Auditoria do Programador (AI Studio) — Camada Final da validacao.html
+   ========================================================================== */
+.qa-audit-section {
+  margin-top: 18px;
+}
+
+.qa-audit-layer {
+  border-color: #cbd5e1;
+  background: var(--bg-surface);
+}
+
+.qa-audit-header {
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+}
+
+.qa-audit-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.qa-audit-meta {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #f1f5f9;
+  border: 1px dashed #94a3b8;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.qa-audit-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qa-audit-card {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-hairline);
+  background: #ffffff;
+}
+
+.qa-audit-card--ok {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.qa-audit-card--warn {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.qa-audit-card--pending {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+
+.qa-audit-card__title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.qa-audit-card--ok .qa-audit-card__title {
+  color: #166534;
+}
+
+.qa-audit-card--warn .qa-audit-card__title {
+  color: #991b1b;
+}
+
+.qa-audit-card--pending .qa-audit-card__title {
+  color: #92400e;
+}
+
+.qa-audit-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qa-audit-list li {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.qa-audit-list code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.07);
+  color: #0f172a;
+}
+

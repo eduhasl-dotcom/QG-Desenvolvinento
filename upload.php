@@ -1,6 +1,6 @@
 <?php
 /**
- * QG do Papai — Endpoint de Upload de Fotos (dev 3.0)
+ * QG do Papai — Endpoint de Upload de Fotos (dev 3.3)
  *
  * Salva imagens leves na própria hospedagem:
  * - /uploads/padrao/        (Galeria padrão gerenciada pelo Papai)
