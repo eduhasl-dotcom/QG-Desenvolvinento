@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.4)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.5)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
@@ -26,7 +26,7 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const LATEST_DEV_SUBVERSION = '3.4';
+  const LATEST_DEV_SUBVERSION = '3.5';
   const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
@@ -518,7 +518,7 @@
     {
       id: 'alerta_boas_vindas',
       fromUser: 'Sistema QG',
-      message: 'Versão dev 3.4 ativa! Gravação confirmatória no Firestore, indicador Chat Online/Offline no Admin e melhorias na sessão e mídia do Chat.',
+      message: 'Versão dev 3.5 ativa! Login de membro (123) destravado com fallback seguro e verificação rápida do Firestore na validação.',
       type: 'info',
       read: false,
       createdAt: new Date().toISOString(),
@@ -1085,6 +1085,30 @@
       note: '',
     },
 
+    // --- dev 3.5 — Destravamento do Login (123) & Verificação Rápida do Firestore ---
+    {
+      id: 'dev3_5_login_123_fallback',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_5_login_firestore_fix',
+      subversion: '3.5',
+      title: '[dev 3.5] Login de Membro (incluindo senha 123) destravado com fallback seguro',
+      description: 'Entrar com senha 123 e membros cadastrados funciona imediatamente mesmo se o Firestore estiver lento, offline ou sem permissão, preservando o usuário padrão Papai.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_5_firestore_probe_timeout',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_5_login_firestore_fix',
+      subversion: '3.5',
+      title: '[dev 3.5] Verificação do Firestore na validacao.html e Admin sem travar no carregamento',
+      description: 'Probe usa timeout curto (3,5s), reconhece resposta real (ok/online) sem falso offline e exibe erro exato quando desconectado, mantendo cache local ativo.',
+      status: 'pending',
+      note: '',
+    },
+
     // --- dev 3.4 — Conexão Real Firestore, Indicador Chat Admin & Correções do Chat ---
     {
       id: 'dev3_4_firestore_real',
@@ -1305,6 +1329,22 @@
     );
   }
 
+  function mergeUsersWithSystemDefaults(rawList) {
+    const normalized = Array.isArray(rawList) ? rawList.filter(Boolean).map(normalizeUser) : [];
+    const hasPapai = normalized.some(function (u) {
+      return u && (u.profileKind === 'papai' || u.id === 'papai');
+    });
+    if (!hasPapai) {
+      return [normalizeUser(DEFAULT_USERS[0])].concat(normalized);
+    }
+    return normalized.map(function (u) {
+      if ((u.profileKind === 'papai' || u.id === 'papai') && !String(u.password || '').trim()) {
+        return Object.assign({}, u, { password: DEFAULT_USERS[0].password });
+      }
+      return u;
+    });
+  }
+
   function ensureSeedData() {
     if (!global.localStorage.getItem(STORAGE_KEYS.CONFIG)) {
       safeWrite(STORAGE_KEYS.CONFIG, DEFAULT_CONFIG);
@@ -1312,8 +1352,16 @@
     if (!global.localStorage.getItem(STORAGE_KEYS.RANKS)) {
       safeWrite(STORAGE_KEYS.RANKS, mergeRanksWithDefaults([]));
     }
-    if (!global.localStorage.getItem(STORAGE_KEYS.USERS)) {
-      safeWrite(STORAGE_KEYS.USERS, DEFAULT_USERS);
+    const existingUsers = safeRead(STORAGE_KEYS.USERS, null);
+    if (!Array.isArray(existingUsers) || existingUsers.length === 0) {
+      safeWrite(STORAGE_KEYS.USERS, DEFAULT_USERS.map(normalizeUser));
+    } else {
+      const hasPapai = existingUsers.some(function (u) {
+        return u && (u.profileKind === 'papai' || u.id === 'papai') && String(u.password || '').trim();
+      });
+      if (!hasPapai) {
+        safeWrite(STORAGE_KEYS.USERS, mergeUsersWithSystemDefaults(existingUsers));
+      }
     }
     if (!global.localStorage.getItem(STORAGE_KEYS.DEFAULT_GALLERY)) {
       safeWrite(STORAGE_KEYS.DEFAULT_GALLERY, DEFAULT_GALLERY);
@@ -1369,9 +1417,24 @@
     return global.QGFirestoreBridge || null;
   }
 
+  function withFirestoreTimeout(promise, timeoutMs, message) {
+    const ms = typeof timeoutMs === 'number' ? timeoutMs : 3500;
+    return Promise.race([
+      promise,
+      new Promise(function (_, reject) {
+        setTimeout(function () {
+          const err = new Error(message || 'Tempo limite excedido ao comunicar com o Firestore.');
+          err.code = 'timeout';
+          reject(err);
+        }, ms);
+      }),
+    ]);
+  }
+
   function ensureFirestoreBridgeReady(timeoutMs) {
     const existing = getFirestoreBridge();
     if (existing) return Promise.resolve(existing);
+    if (global.QGFirestoreBridgeError) return Promise.resolve(null);
     if (typeof global.addEventListener !== 'function') {
       return Promise.resolve(null);
     }
@@ -1382,12 +1445,17 @@
         if (settled) return;
         settled = true;
         global.removeEventListener('qg:firebase-ready', onReady);
+        global.removeEventListener('qg:firebase-error', onErr);
         resolve(val || getFirestoreBridge());
       }
       function onReady() {
         finish(getFirestoreBridge());
       }
+      function onErr() {
+        finish(null);
+      }
       global.addEventListener('qg:firebase-ready', onReady);
+      global.addEventListener('qg:firebase-error', onErr);
       setTimeout(function () {
         finish(getFirestoreBridge());
       }, waitMs);
@@ -1401,10 +1469,13 @@
     if (code.indexOf('permission-denied') !== -1 || msg.toLowerCase().indexOf('missing or insufficient permissions') !== -1) {
       return 'Permissão negada pelo Firestore (verifique e publique o firestore.rules no Console do Firebase).';
     }
+    if (code === 'timeout' || code.indexOf('deadline-exceeded') !== -1) {
+      return msg || 'Tempo limite excedido ao consultar o Firestore.';
+    }
     if (code.indexOf('unavailable') !== -1 || code.indexOf('network') !== -1 || msg.toLowerCase().indexOf('offline') !== -1) {
       return 'Sem comunicação com o servidor do Firebase Firestore (offline ou bloqueio de rede).';
     }
-    if (code === 'firebase-unavailable') {
+    if (code === 'firebase-unavailable' || code === 'sdk-load-failed') {
       return msg || 'Bridge do Firebase Firestore não inicializada.';
     }
     if (code.indexOf('unauthenticated') !== -1) {
@@ -1456,10 +1527,16 @@
       throw new Error('Identificador do documento ausente para ' + collectionName + '.');
     }
     const clean = sanitizeForFirestore(data);
-    await db.collection(collectionName).doc(String(docId)).set(clean, { merge: true });
+    await withFirestoreTimeout(
+      db.collection(collectionName).doc(String(docId)).set(clean, { merge: true }),
+      5000,
+      'Tempo limite excedido (5s) ao gravar ' + collectionName + ' no Firestore.'
+    );
     lastFirestoreHealth = {
+      ok: true,
       online: true,
       detail: 'Conectado ao Firestore',
+      errorCode: '',
       checkedAt: new Date().toISOString(),
     };
     return true;
@@ -1473,10 +1550,16 @@
       throw noDbErr;
     }
     if (!docId) return false;
-    await db.collection(collectionName).doc(String(docId)).delete();
+    await withFirestoreTimeout(
+      db.collection(collectionName).doc(String(docId)).delete(),
+      5000,
+      'Tempo limite excedido (5s) ao excluir em ' + collectionName + ' no Firestore.'
+    );
     lastFirestoreHealth = {
+      ok: true,
       online: true,
       detail: 'Conectado ao Firestore',
+      errorCode: '',
       checkedAt: new Date().toISOString(),
     };
     return true;
@@ -1485,8 +1568,10 @@
   function syncDocToFirestore(collectionName, docId, data) {
     syncDocToFirestoreStrict(collectionName, docId, data).catch(function (err) {
       lastFirestoreHealth = {
+        ok: false,
         online: false,
         detail: formatFirestoreError(err),
+        errorCode: (err && err.code) || '',
         checkedAt: new Date().toISOString(),
       };
       console.warn('[QGDataService] Aviso Firestore (' + collectionName + '/' + docId + '):', err);
@@ -1496,8 +1581,10 @@
   function deleteDocFromFirestore(collectionName, docId) {
     deleteDocFromFirestoreStrict(collectionName, docId).catch(function (err) {
       lastFirestoreHealth = {
+        ok: false,
         online: false,
         detail: formatFirestoreError(err),
+        errorCode: (err && err.code) || '',
         checkedAt: new Date().toISOString(),
       };
       console.warn('[QGDataService] Aviso ao excluir no Firestore (' + collectionName + '/' + docId + '):', err);
@@ -1506,26 +1593,38 @@
 
   let hubFirestoreStarted = false;
   let lastFirestoreHealth = {
+    ok: false,
     online: false,
     detail: 'Aguardando verificação...',
+    errorCode: '',
     checkedAt: '',
   };
   const hydratedCollections = {};
   const pendingHydrations = {};
 
-  async function hydrateCollectionFromFirestoreOnce(collectionName) {
+  function docSnapshotExists(snap) {
+    if (!snap) return false;
+    return typeof snap.exists === 'function' ? Boolean(snap.exists()) : Boolean(snap.exists);
+  }
+
+  async function hydrateCollectionFromFirestoreOnce(collectionName, timeoutOverrideMs) {
     if (hydratedCollections[collectionName]) return;
     if (pendingHydrations[collectionName]) {
       return pendingHydrations[collectionName];
     }
+    const readTimeout = typeof timeoutOverrideMs === 'number' ? timeoutOverrideMs : 2500;
     const task = (async function () {
-      const db = await ensureFirestoreBridgeReady(2200);
+      const db = await ensureFirestoreBridgeReady(Math.min(readTimeout, 2000));
       if (!db) return;
       bindHubFirestoreSnapshots();
       try {
         if (collectionName === FIRESTORE_COLLECTIONS.CONFIG) {
-          const docSnap = await db.collection(FIRESTORE_COLLECTIONS.CONFIG).doc('global').get();
-          if (docSnap && docSnap.exists) {
+          const docSnap = await withFirestoreTimeout(
+            db.collection(FIRESTORE_COLLECTIONS.CONFIG).doc('global').get(),
+            readTimeout,
+            'Tempo limite excedido ao ler configuração global.'
+          );
+          if (docSnapshotExists(docSnap)) {
             const raw = docSnap.data() || {};
             const data = Object.assign({}, DEFAULT_CONFIG, raw, {
               version: BUILD_VERSION,
@@ -1536,13 +1635,17 @@
             safeWrite(STORAGE_KEYS.CONFIG, data);
           }
         } else {
-          const snap = await db.collection(collectionName).get();
+          const snap = await withFirestoreTimeout(
+            db.collection(collectionName).get(),
+            readTimeout,
+            'Tempo limite excedido ao carregar ' + collectionName + '.'
+          );
           const remoteList = [];
           snap.forEach(function (d) {
             remoteList.push(Object.assign({ id: d.id }, d.data()));
           });
           if (collectionName === FIRESTORE_COLLECTIONS.USERS && remoteList.length > 0) {
-            safeWrite(STORAGE_KEYS.USERS, remoteList.map(normalizeUser));
+            safeWrite(STORAGE_KEYS.USERS, mergeUsersWithSystemDefaults(remoteList));
           } else if (collectionName === FIRESTORE_COLLECTIONS.RANKS && remoteList.length > 0) {
             safeWrite(STORAGE_KEYS.RANKS, mergeRanksWithDefaults(remoteList));
           } else if (collectionName === FIRESTORE_COLLECTIONS.VALIDATION_LOGS && remoteList.length > 0) {
@@ -1557,14 +1660,18 @@
         }
         hydratedCollections[collectionName] = true;
         lastFirestoreHealth = {
+          ok: true,
           online: true,
           detail: 'Conectado ao Firestore',
+          errorCode: '',
           checkedAt: new Date().toISOString(),
         };
       } catch (err) {
         lastFirestoreHealth = {
+          ok: false,
           online: false,
           detail: formatFirestoreError(err),
+          errorCode: (err && err.code) || '',
           checkedAt: new Date().toISOString(),
         };
         console.warn('[QGDataService] Falha ao hidratar coleção ' + collectionName + ':', err);
@@ -1592,19 +1699,26 @@
 
   async function seedHubFirestoreIfEmpty(db) {
     try {
-      const usersSnap = await db.collection(FIRESTORE_COLLECTIONS.USERS).limit(1).get();
-      if (usersSnap.empty) {
-        const localUsers = safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS);
-        const seedUsers = Array.isArray(localUsers) && localUsers.length > 0 ? localUsers : DEFAULT_USERS;
+      const papaiDoc = await withFirestoreTimeout(
+        db.collection(FIRESTORE_COLLECTIONS.USERS).doc('papai').get(),
+        2500,
+        'Timeout ao verificar usuario papai.'
+      );
+      if (!docSnapshotExists(papaiDoc)) {
+        const localUsers = mergeUsersWithSystemDefaults(safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS));
         await Promise.all(
-          seedUsers.map(function (u) {
+          localUsers.map(function (u) {
             return db.collection(FIRESTORE_COLLECTIONS.USERS).doc(u.id).set(sanitizeForFirestore(u), { merge: true });
           })
         );
       }
 
-      const configDoc = await db.collection(FIRESTORE_COLLECTIONS.CONFIG).doc('global').get();
-      if (!configDoc.exists) {
+      const configDoc = await withFirestoreTimeout(
+        db.collection(FIRESTORE_COLLECTIONS.CONFIG).doc('global').get(),
+        2500,
+        'Timeout ao verificar qg_config.'
+      );
+      if (!docSnapshotExists(configDoc)) {
         const localCfg = safeRead(STORAGE_KEYS.CONFIG, DEFAULT_CONFIG);
         await db.collection(FIRESTORE_COLLECTIONS.CONFIG).doc('global').set(
           sanitizeForFirestore(Object.assign({}, DEFAULT_CONFIG, localCfg, { version: BUILD_VERSION })),
@@ -1612,7 +1726,11 @@
         );
       }
 
-      const ranksSnap = await db.collection(FIRESTORE_COLLECTIONS.RANKS).limit(1).get();
+      const ranksSnap = await withFirestoreTimeout(
+        db.collection(FIRESTORE_COLLECTIONS.RANKS).limit(1).get(),
+        2500,
+        'Timeout ao verificar patentes.'
+      );
       if (ranksSnap.empty) {
         const localRanks = mergeRanksWithDefaults(safeRead(STORAGE_KEYS.RANKS, []));
         await Promise.all(
@@ -1637,7 +1755,7 @@
 
     db.collection(FIRESTORE_COLLECTIONS.CONFIG).doc('global').onSnapshot(
       function (docSnap) {
-        if (!docSnap.exists) return;
+        if (!docSnapshotExists(docSnap)) return;
         const raw = docSnap.data() || {};
         const data = Object.assign({}, DEFAULT_CONFIG, raw, {
           version: BUILD_VERSION,
@@ -1674,11 +1792,12 @@
       function (snap) {
         const list = [];
         snap.forEach(function (d) {
-          list.push(normalizeUser(Object.assign({ id: d.id }, d.data())));
+          list.push(Object.assign({ id: d.id }, d.data()));
         });
         if (list.length > 0) {
-          safeWrite(STORAGE_KEYS.USERS, list);
-          notify(FIRESTORE_COLLECTIONS.USERS, list);
+          const mergedUsers = mergeUsersWithSystemDefaults(list);
+          safeWrite(STORAGE_KEYS.USERS, mergedUsers);
+          notify(FIRESTORE_COLLECTIONS.USERS, mergedUsers);
         }
       },
       function (err) {
@@ -1818,24 +1937,41 @@
       const targetCol = collectionName || FIRESTORE_COLLECTIONS.USERS;
       const db = await ensureFirestoreBridgeReady(2500);
       if (!db) {
+        const reason = global.QGFirestoreBridgeError
+          ? formatFirestoreError(global.QGFirestoreBridgeError)
+          : 'Bridge do Firebase não carregada nesta página.';
         lastFirestoreHealth = {
+          ok: false,
           online: false,
-          detail: 'Bridge do Firebase não carregada.',
+          detail: reason,
+          reason: reason,
+          errorCode: (global.QGFirestoreBridgeError && global.QGFirestoreBridgeError.code) || 'firebase-unavailable',
           checkedAt: new Date().toISOString(),
         };
         return clone(lastFirestoreHealth);
       }
       try {
-        await db.collection(targetCol).limit(1).get();
+        await withFirestoreTimeout(
+          db.collection(targetCol).limit(1).get(),
+          3500,
+          'Tempo esgotado (3,5s) ao testar leitura em ' + targetCol + ' no Firestore.'
+        );
         lastFirestoreHealth = {
+          ok: true,
           online: true,
           detail: 'Conectado ao Firestore (' + targetCol + ')',
+          reason: '',
+          errorCode: '',
           checkedAt: new Date().toISOString(),
         };
       } catch (err) {
+        const formatted = formatFirestoreError(err);
         lastFirestoreHealth = {
+          ok: false,
           online: false,
-          detail: formatFirestoreError(err),
+          detail: formatted,
+          reason: formatted,
+          errorCode: (err && err.code) || '',
           checkedAt: new Date().toISOString(),
         };
       }
@@ -1856,11 +1992,15 @@
         collectionName === FIRESTORE_COLLECTIONS.ALERTS ||
         collectionName === FIRESTORE_COLLECTIONS.INVITES
       ) {
-        await hydrateCollectionFromFirestoreOnce(collectionName);
+        try {
+          await hydrateCollectionFromFirestoreOnce(collectionName, 2200);
+        } catch (err) {
+          console.warn('[QGDataService] Fallback local em getItems(' + collectionName + '):', err);
+        }
       }
       const key = resolveKey(collectionName);
       if (collectionName === FIRESTORE_COLLECTIONS.USERS) {
-        return safeRead(key, DEFAULT_USERS).map(normalizeUser);
+        return mergeUsersWithSystemDefaults(safeRead(key, DEFAULT_USERS));
       }
       if (collectionName === FIRESTORE_COLLECTIONS.RANKS) {
         return mergeRanksWithDefaults(safeRead(key, []));
@@ -2026,23 +2166,28 @@
 
     async setUserOnline(user) {
       if (!user || !user.id) return [];
-      const active = prunePresence(safeRead(STORAGE_KEYS.PRESENCE, [])).filter(function (p) {
-        return p.userId !== user.id;
-      });
-      const entry = {
-        userId: user.id,
-        profileKind: user.profileKind || 'outro',
-        displayName: user.displayName || user.username,
-        rank: user.rank || 'Recruta',
-        sex: user.sex || 'Masculino',
-        avatarUrl: user.avatarUrl || '',
-        lastSeenTs: Date.now(),
-      };
-      active.push(entry);
-      safeWrite(STORAGE_KEYS.PRESENCE, active);
-      notify(FIRESTORE_COLLECTIONS.PRESENCE, active);
-      syncDocToFirestore(FIRESTORE_COLLECTIONS.PRESENCE, user.id, entry);
-      return clone(active);
+      try {
+        const active = prunePresence(safeRead(STORAGE_KEYS.PRESENCE, [])).filter(function (p) {
+          return p.userId !== user.id;
+        });
+        const entry = {
+          userId: user.id,
+          profileKind: user.profileKind || 'outro',
+          displayName: user.displayName || user.username,
+          rank: user.rank || 'Recruta',
+          sex: user.sex || 'Masculino',
+          avatarUrl: user.avatarUrl || '',
+          lastSeenTs: Date.now(),
+        };
+        active.push(entry);
+        safeWrite(STORAGE_KEYS.PRESENCE, active);
+        notify(FIRESTORE_COLLECTIONS.PRESENCE, active);
+        syncDocToFirestore(FIRESTORE_COLLECTIONS.PRESENCE, user.id, entry);
+        return clone(active);
+      } catch (err) {
+        console.warn('[QGDataService] Aviso ao registrar presença online:', err);
+        return [];
+      }
     },
 
     async setUserOffline(userId) {
@@ -2114,16 +2259,25 @@
       return users.find(function (u) { return u.id === id; }) || null;
     },
 
+    getLocalUsersFallback() {
+      ensureSeedData();
+      return mergeUsersWithSystemDefaults(safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS));
+    },
+
     async fetchUserByIdWithFallback(id) {
       const targetId = String(id || '').trim();
       if (!targetId) return null;
-      const db = await ensureFirestoreBridgeReady(2200);
+      const db = await ensureFirestoreBridgeReady(1800);
       if (db) {
         try {
-          const docSnap = await db.collection(FIRESTORE_COLLECTIONS.USERS).doc(targetId).get();
-          if (docSnap && docSnap.exists) {
+          const docSnap = await withFirestoreTimeout(
+            db.collection(FIRESTORE_COLLECTIONS.USERS).doc(targetId).get(),
+            2200,
+            'Timeout ao buscar usuário no Firestore.'
+          );
+          if (docSnapshotExists(docSnap)) {
             const remoteUser = normalizeUser(Object.assign({ id: docSnap.id }, docSnap.data()));
-            const localUsers = safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS).map(normalizeUser);
+            const localUsers = mergeUsersWithSystemDefaults(safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS));
             const idx = localUsers.findIndex(function (u) { return u.id === remoteUser.id; });
             if (idx === -1) localUsers.push(remoteUser);
             else localUsers[idx] = remoteUser;
@@ -2134,6 +2288,8 @@
           console.warn('[QGDataService] Fallback local ao buscar usuário no Firestore:', err);
         }
       }
+      const localMatch = this.getLocalUsersFallback().find(function (u) { return u.id === targetId; });
+      if (localMatch) return localMatch;
       return this.getUserById(targetId);
     },
 
@@ -2145,16 +2301,40 @@
     async findUsersByPassword(password) {
       const clean = String(password || '').trim();
       if (!clean) return [];
-      const users = await this.getUsers();
+      ensureSeedData();
+      const localUsers = this.getLocalUsersFallback();
+      let users = localUsers;
+      try {
+        await withFirestoreTimeout(
+          hydrateCollectionFromFirestoreOnce(FIRESTORE_COLLECTIONS.USERS, 1500),
+          1600,
+          'Timeout curto na consulta de login.'
+        );
+        users = mergeUsersWithSystemDefaults(safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS));
+      } catch (err) {
+        console.warn('[QGDataService] Login validado com base local/padrão:', err);
+        users = localUsers;
+      }
       return users.filter(function (u) {
-        return String(u.password || '') === clean;
+        return String(u.password || '').trim() === clean;
       });
     },
 
     async findUserByBrawlPassword(code) {
       const clean = String(code || '').trim().toUpperCase();
       if (!/^[A-Z0-9]{4}$/.test(clean)) return null;
-      const users = await this.getUsers();
+      ensureSeedData();
+      let users = this.getLocalUsersFallback();
+      try {
+        await withFirestoreTimeout(
+          hydrateCollectionFromFirestoreOnce(FIRESTORE_COLLECTIONS.USERS, 1500),
+          1600,
+          'Timeout curto na consulta Brawl Stars.'
+        );
+        users = mergeUsersWithSystemDefaults(safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS));
+      } catch (err) {
+        console.warn('[QGDataService] Brawl Stars validado com base local/padrão:', err);
+      }
       return (
         users.find(function (u) {
           const canUseBrawl =
@@ -3455,7 +3635,11 @@
     async getValidationLogs() {
       ensureSeedData();
       bindHubFirestoreSnapshots();
-      await hydrateCollectionFromFirestoreOnce(FIRESTORE_COLLECTIONS.VALIDATION_LOGS);
+      try {
+        await hydrateCollectionFromFirestoreOnce(FIRESTORE_COLLECTIONS.VALIDATION_LOGS, 2000);
+      } catch (err) {
+        console.warn('[QGDataService] Fallback local em getValidationLogs:', err);
+      }
       const saved = safeRead(STORAGE_KEYS.VALIDATION, DEFAULT_VALIDATION_ITEMS);
       return mergeValidationWithDefaults(saved);
     },
@@ -3463,7 +3647,7 @@
     async saveValidationItem(itemId, status, note) {
       const items = await this.getValidationLogs();
       const idx = items.findIndex(function (item) { return item.id === itemId; });
-      if (idx === -1) return null;
+      if (idx === -1) return clone(items);
       items[idx] = Object.assign({}, items[idx], {
         status: status,
         note: typeof note === 'string' ? note : items[idx].note,
@@ -3476,7 +3660,7 @@
       } catch (err) {
         throw createCloudContingencyError('Marcação salva apenas no cache local (falha ao gravar no Firestore)', err, true);
       }
-      return clone(items[idx]);
+      return clone(items);
     },
 
     async resetValidationLogs() {

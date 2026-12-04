@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Configuração Centralizada do Firebase Firestore (dev 3.4)
+ * QG do Papai — Configuração Centralizada do Firebase Firestore (dev 3.5)
  *
  * Projeto: qgdopapai-com-br
  * SDK Modular Web v13.4.0 via ES Modules + Ponte global para o Hub Central e Módulos.
@@ -33,8 +33,19 @@ const firebaseConfig = {
   appId: "1:949531259929:web:127aeaa800017ae4642688",
 };
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app);
+let app = null;
+let dbInstance = null;
+let initError = null;
+
+try {
+  app = initializeApp(firebaseConfig);
+  dbInstance = getFirestore(app);
+} catch (err) {
+  initError = err || new Error("Falha ao inicializar Firebase App/Firestore.");
+  console.error("[QGFirebaseConfig] Erro ao inicializar Firebase:", initError);
+}
+
+export const db = dbInstance;
 
 const CHAT_COLLECTIONS = {
   rooms: "chat_salas",
@@ -61,17 +72,42 @@ const HUB_COLLECTIONS = {
   LOGS: "logs",
 };
 
+function normalizeDocSnapshot(snap) {
+  if (!snap) {
+    return {
+      id: "",
+      exists: false,
+      data() {
+        return undefined;
+      },
+    };
+  }
+  const existsBool = typeof snap.exists === "function" ? Boolean(snap.exists()) : Boolean(snap.exists);
+  return {
+    id: snap.id || "",
+    exists: existsBool,
+    data() {
+      return typeof snap.data === "function" ? snap.data() : undefined;
+    },
+    _raw: snap,
+  };
+}
+
 function wrapCollectionRef(collectionName, constraints = []) {
-  const baseCol = collection(db, collectionName);
+  if (!dbInstance) {
+    throw initError || new Error("Firestore não inicializado.");
+  }
+  const baseCol = collection(dbInstance, collectionName);
   const qRef = constraints.length > 0 ? query(baseCol, ...constraints) : baseCol;
 
   return {
     doc(id) {
-      const docRef = doc(db, collectionName, String(id));
+      const docRef = doc(dbInstance, collectionName, String(id));
       return {
         _rawRef: docRef,
         async get() {
-          return getDoc(docRef);
+          const snap = await getDoc(docRef);
+          return normalizeDocSnapshot(snap);
         },
         async set(data, options) {
           return options ? setDoc(docRef, data, options) : setDoc(docRef, data);
@@ -80,7 +116,15 @@ function wrapCollectionRef(collectionName, constraints = []) {
           return deleteDoc(docRef);
         },
         onSnapshot(onNext, onError) {
-          return onSnapshot(docRef, onNext, onError);
+          return onSnapshot(
+            docRef,
+            function (snap) {
+              if (typeof onNext === "function") {
+                onNext(normalizeDocSnapshot(snap));
+              }
+            },
+            onError
+          );
         },
       };
     },
@@ -99,43 +143,60 @@ function wrapCollectionRef(collectionName, constraints = []) {
   };
 }
 
-const firestoreBridge = {
-  db,
-  app,
-  collection(name) {
-    return wrapCollectionRef(name);
-  },
-  batch() {
-    const batch = writeBatch(db);
-    return {
-      set(targetDocOrCollection, data, options) {
-        // Aceita referência compat ou { collectionName, id }
-        const rawRef = targetDocOrCollection && targetDocOrCollection._rawRef ? targetDocOrCollection._rawRef : targetDocOrCollection;
-        if (options) batch.set(rawRef, data, options);
-        else batch.set(rawRef, data);
+const firestoreBridge = dbInstance
+  ? {
+      db: dbInstance,
+      app,
+      collection(name) {
+        return wrapCollectionRef(name);
       },
-      async commit() {
-        return batch.commit();
+      batch() {
+        const batch = writeBatch(dbInstance);
+        return {
+          set(targetDocOrCollection, data, options) {
+            const rawRef =
+              targetDocOrCollection && targetDocOrCollection._rawRef
+                ? targetDocOrCollection._rawRef
+                : targetDocOrCollection;
+            if (options) batch.set(rawRef, data, options);
+            else batch.set(rawRef, data);
+          },
+          async commit() {
+            return batch.commit();
+          },
+        };
       },
-    };
-  },
-  docRef(collectionName, id) {
-    return doc(db, collectionName, String(id));
-  },
-};
+      docRef(collectionName, id) {
+        return doc(dbInstance, collectionName, String(id));
+      },
+    }
+  : null;
 
 if (typeof window !== "undefined") {
   window.QGFirebaseConfig = {
+    version: "dev 3.5",
     credentials: firebaseConfig,
     chatCollections: CHAT_COLLECTIONS,
     hubCollections: HUB_COLLECTIONS,
     app,
-    db,
+    db: dbInstance,
+    error: initError,
     isConfigured() {
       return Boolean(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
     },
   };
 
-  window.QGFirestoreBridge = firestoreBridge;
-  window.dispatchEvent(new CustomEvent("qg:firebase-ready", { detail: { db, app, bridge: firestoreBridge } }));
+  if (firestoreBridge) {
+    window.QGFirestoreBridgeError = null;
+    window.QGFirestoreBridge = firestoreBridge;
+    window.dispatchEvent(
+      new CustomEvent("qg:firebase-ready", { detail: { db: dbInstance, app, bridge: firestoreBridge } })
+    );
+  } else {
+    window.QGFirestoreBridgeError = initError || new Error("Firestore indisponível.");
+    window.QGFirestoreBridge = null;
+    window.dispatchEvent(
+      new CustomEvent("qg:firebase-error", { detail: { error: window.QGFirestoreBridgeError } })
+    );
+  }
 }

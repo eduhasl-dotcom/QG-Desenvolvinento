@@ -1,6 +1,6 @@
 <?php
 /**
- * QG do Papai — Endpoint de Upload de Mídias Leves (dev 3.4)
+ * QG do Papai — Endpoint de Upload de Mídias Leves (dev 3.5)
  *
  * Salva arquivos na própria hospedagem:
  * - /uploads/padrao/        (Galeria padrão gerenciada pelo Papai)

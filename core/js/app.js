@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Controladores de Interface do Hub Central (dev 3.4 · Vanilla JS)
+ * QG do Papai — Controladores de Interface do Hub Central (dev 3.5 · Vanilla JS)
  *
  * Toda persistência do Hub passa por window.QGDataService (core/js/firebase-service.js),
  * enquanto o módulo de chat isolado usa ./modulos/chat/ e window.QGChatRepository.
@@ -1145,7 +1145,17 @@
           return;
         }
 
-        const owner = await service.findUserByBrawlPassword(code);
+        let owner = null;
+        try {
+          owner = await service.findUserByBrawlPassword(code);
+        } catch (err) {
+          const fallbackUsers =
+            typeof service.getLocalUsersFallback === 'function' ? service.getLocalUsersFallback() : [];
+          owner =
+            fallbackUsers.find(function (u) {
+              return String(u.brawlPassword || '').trim().toUpperCase() === code;
+            }) || null;
+        }
         if (!owner) {
           if (brawlCodeFeedback) {
             brawlCodeFeedback.className = 'inline-feedback inline-feedback--error';
@@ -1238,8 +1248,19 @@
       }
 
       service.setSessionUserId(user.id);
-      syncChatSessionContract(user);
-      await service.setUserOnline(user);
+      try {
+        syncChatSessionContract(user);
+      } catch (err) {
+        console.warn('[QGApp] Aviso ao sincronizar contrato de chat:', err);
+      }
+      try {
+        await Promise.race([
+          service.setUserOnline(user),
+          new Promise(function (resolve) { setTimeout(resolve, 350); }),
+        ]);
+      } catch (err) {
+        console.warn('[QGApp] Presença local mantida antes de entrar no lobby:', err);
+      }
       global.location.href = 'lobby.html';
     }
 
@@ -1252,7 +1273,29 @@
         const typedPassword = (passwordInput ? passwordInput.value : '').trim();
         if (!typedPassword) return;
 
-        const matches = await service.findUsersByPassword(typedPassword);
+        const submitBtn = passwordForm.querySelector('button[type="submit"]');
+        const originalBtnText = submitBtn ? submitBtn.textContent : 'Entrar';
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Entrando...';
+        }
+
+        let matches = [];
+        try {
+          matches = await service.findUsersByPassword(typedPassword);
+        } catch (err) {
+          console.warn('[QGApp] Erro ao consultar usuários online, usando fallback local:', err);
+          const localFallback =
+            typeof service.getLocalUsersFallback === 'function' ? service.getLocalUsersFallback() : [];
+          matches = localFallback.filter(function (u) {
+            return String(u.password || '').trim() === typedPassword;
+          });
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalBtnText;
+          }
+        }
 
         if (matches.length === 0) {
           if (loginFeedback) {
@@ -2078,15 +2121,16 @@
       }
       if (typeof service.checkFirestoreHealth === 'function') {
         const res = await service.checkFirestoreHealth('chat_salas');
+        const isOk = Boolean(res && (res.ok || res.online));
         const mapped = {
-          status: res.ok ? 'online' : 'offline',
-          detail: res.detail || res.reason || '',
+          status: isOk ? 'online' : 'offline',
+          detail: (res && (res.detail || res.reason)) || '',
         };
         renderAdminChatDbStatus(mapped);
         if (manualClick) {
           showToast(
-            res.ok ? 'Firestore conectado!' : 'Firestore offline: ' + (res.detail || res.reason),
-            res.ok ? 'success' : 'error'
+            isOk ? 'Firestore conectado!' : 'Firestore offline: ' + ((res && (res.detail || res.reason)) || ''),
+            isOk ? 'success' : 'error'
           );
         }
         return mapped;
@@ -5130,32 +5174,55 @@
       if (syncStatusDetail && detail !== undefined) syncStatusDetail.textContent = detail;
     }
 
+    let lastProbeOnline = false;
+
     async function probeValidationFirestore(manual) {
       setQaSyncStatus(
         'checking',
         'Verificando conexão com o Firestore...',
-        'Testando leitura na coleção logs_validacao...'
+        'Testando leitura na coleção logs_validacao (limite 3,5s)...'
       );
       if (typeof service.checkFirestoreHealth === 'function') {
-        const health = await service.checkFirestoreHealth('logs_validacao');
-        if (health.ok) {
-          setQaSyncStatus(
-            'online',
-            'Validação sincronizada com o Firestore',
-            'Marcações e observações são gravadas em tempo real em logs_validacao.'
-          );
-          if (manual) showToast('Conexão com Firestore confirmada!', 'success');
-        } else {
-          setQaSyncStatus(
-            'offline',
-            'Firestore indisponível — apenas cache local',
-            health.detail || health.reason || 'Sem permissão ou conexão ao gravar no Firestore.'
-          );
-          if (manual) showToast('Firestore offline: ' + (health.detail || health.reason), 'error');
+        try {
+          const health = await service.checkFirestoreHealth('logs_validacao');
+          const isOk = Boolean(health && (health.ok || health.online));
+          lastProbeOnline = isOk;
+          if (isOk) {
+            setQaSyncStatus(
+              'online',
+              'Validação sincronizada com o Firestore',
+              'Marcações e observações são gravadas em tempo real em logs_validacao.'
+            );
+            if (manual) showToast('Conexão com Firestore confirmada!', 'success');
+          } else {
+            const detailMsg =
+              (health && (health.detail || health.reason)) ||
+              'Sem permissão ou conexão ao consultar o Firestore.';
+            setQaSyncStatus(
+              'offline',
+              'Firestore indisponível — apenas cache local',
+              detailMsg
+            );
+            if (manual) showToast('Firestore offline: ' + detailMsg, 'error');
+          }
+          return health;
+        } catch (err) {
+          lastProbeOnline = false;
+          const errMsg = (err && err.message) || 'Erro ao testar conexão com o Firestore.';
+          setQaSyncStatus('offline', 'Firestore indisponível — apenas cache local', errMsg);
+          if (manual) showToast('Firestore offline: ' + errMsg, 'error');
+          return null;
         }
-        return health;
       }
       return null;
+    }
+
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('qg:firebase-ready', function () {
+        if (!lastProbeOnline) {
+          probeValidationFirestore(false);
+        }
+      });
     }
 
     if (btnRecheckQaDb) {
@@ -5167,7 +5234,7 @@
     const currentVersionLabel =
       (service.getLatestVersionLabel && service.getLatestVersionLabel()) ||
       service.buildVersion ||
-      'dev 3.4';
+      'dev 3.5';
     const currentVersionSlug = currentVersionLabel.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.-]/g, '');
     const currentVersionFileTag = currentVersionLabel.toLowerCase().replace(/\s+/g, '_');
 
@@ -5197,6 +5264,7 @@
       ? new Set([focusVerParam || 'versao_2_0', focusSubParam])
       : new Set([
           'dev_3_0',
+          'dev3_5_login_firestore_fix',
           'dev3_4_firestore_real',
           'dev3_versao_auditoria',
           'dev3_deploy_ftp',
@@ -5403,10 +5471,16 @@
       const versionStructure = [
         {
           key: 'dev_3_0',
-          title: currentVersionLabel + ' — Conexão Real Firestore, Chat Admin & Base dev 3.x',
-          subtitle: 'Entrega atual no topo · Gravação confirmatória Firestore, Chat Online/Offline e mídia/sessão do Chat',
-          note: 'Atualização dev 3.4: gravação real com await e erro visível no Firestore (usuários, patentes, módulos e validação), arquivo firestore.rules versionado, indicador Chat Online/Offline no Admin, sessão persistente do Chat com usuários extras na sala Família e envio real de áudio/foto/vídeo via upload.php (mantendo 3.1, 3.2 e 3.3 preservados).',
+          title: currentVersionLabel + ' — Login 123 Destravado, Firestore Rápido & Base dev 3.x',
+          subtitle: 'Entrega atual no topo · Destravamento do login (123) com fallback seguro e verificação do Firestore sem travar',
+          note: 'Atualização dev 3.5: restaurado login imediato com senha 123 e fallback local/padrão em caso de lentidão ou bloqueio do Firestore, corrigido o check health (ok/online) e timeout curto (3,5s) na validacao.html e Admin, e protegido o cache local para nunca apagar o usuário Papai (preservando 3.1, 3.2, 3.3 e 3.4).',
           subGroups: [
+            {
+              key: 'dev3_5_login_firestore_fix',
+              title: 'Módulo 3.5 — Login (123) Destravado & Verificação Rápida do Firestore',
+              subtitle: 'Fallback seguro de login, timeout curto no probe de banco e resposta real ok/online',
+              note: '',
+            },
             {
               key: 'dev3_4_firestore_real',
               title: 'Módulo 3.4 — Firestore Real, Indicador Chat Admin & Sessão/Mídia do Chat',
@@ -5415,7 +5489,7 @@
             },
             {
               key: 'dev3_versao_auditoria',
-              title: 'Módulo 3.3 — Indicador Global (dev 3.4) & Auditoria do Programador',
+              title: 'Módulo 3.3 — Indicador Global (dev 3.5) & Auditoria do Programador',
               subtitle: 'Numeração sequencial sempre com último subnúmero e diagnóstico técnico do código',
               note: '',
             },
@@ -5769,9 +5843,9 @@
       });
     }
 
+    probeValidationFirestore(false);
     service.getValidationLogs().then(function (logs) {
       renderAccordions(logs);
-      probeValidationFirestore(false);
     });
   }
 

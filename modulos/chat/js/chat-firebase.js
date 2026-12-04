@@ -238,13 +238,30 @@
     if (code.indexOf('permission-denied') !== -1 || msg.toLowerCase().indexOf('missing or insufficient permissions') !== -1) {
       return 'Permissão negada no Firestore (publique o firestore.rules).';
     }
+    if (code === 'timeout' || code.indexOf('deadline-exceeded') !== -1) {
+      return msg || 'Tempo limite excedido ao consultar o Firestore.';
+    }
     if (code.indexOf('unavailable') !== -1 || code.indexOf('network') !== -1 || msg.toLowerCase().indexOf('offline') !== -1) {
       return 'Sem conexão com o servidor do Firestore.';
     }
-    if (code === 'firebase-unavailable') {
+    if (code === 'firebase-unavailable' || code === 'sdk-load-failed') {
       return msg || 'Bridge do Firebase não carregada.';
     }
     return msg || 'Erro desconhecido no Firestore.';
+  }
+
+  function withChatTimeout(promise, timeoutMs, message) {
+    const ms = typeof timeoutMs === 'number' ? timeoutMs : 3500;
+    return Promise.race([
+      promise,
+      new Promise(function (_, reject) {
+        setTimeout(function () {
+          const err = new Error(message || 'Tempo limite excedido ao conectar ao Firestore.');
+          err.code = 'timeout';
+          reject(err);
+        }, ms);
+      }),
+    ]);
   }
 
   function updateConnectionState(nextOnline, status, label, detail) {
@@ -262,6 +279,7 @@
   function ensureBridgeReady(timeoutMs) {
     const existing = global.QGFirestoreBridge || null;
     if (existing) return Promise.resolve(existing);
+    if (global.QGFirestoreBridgeError) return Promise.resolve(null);
     if (typeof global.addEventListener !== 'function') {
       return Promise.resolve(null);
     }
@@ -272,12 +290,17 @@
         if (settled) return;
         settled = true;
         global.removeEventListener('qg:firebase-ready', onReady);
+        global.removeEventListener('qg:firebase-error', onErr);
         resolve(val || global.QGFirestoreBridge || null);
       }
       function onReady() {
         finish(global.QGFirestoreBridge || null);
       }
+      function onErr() {
+        finish(null);
+      }
       global.addEventListener('qg:firebase-ready', onReady);
+      global.addEventListener('qg:firebase-error', onErr);
       setTimeout(function () {
         finish(global.QGFirestoreBridge || null);
       }, waitMs);
@@ -323,7 +346,7 @@
       throw noDb;
     }
     try {
-      await fn(bridge);
+      await withChatTimeout(fn(bridge), 5000, 'Tempo limite excedido ao ' + (label || 'gravar no Firestore') + '.');
       updateConnectionState(true, 'online', 'Chat Online', 'Conectado ao Firestore');
     } catch (err) {
       const msg = formatChatFirestoreError(err);
@@ -508,6 +531,13 @@
   if (typeof global.addEventListener === 'function') {
     global.addEventListener('qg:firebase-ready', function () {
       initFirestoreIfReady();
+      if (listeners.connection.size > 0 && connectionState.status !== 'online') {
+        QGChatRepository.checkFirestoreConnection();
+      }
+    });
+    global.addEventListener('qg:firebase-error', function (ev) {
+      const err = ev && ev.detail ? ev.detail.error : null;
+      updateConnectionState(false, 'offline', 'Chat Offline', formatChatFirestoreError(err));
     });
     global.addEventListener('storage', function (event) {
       if (event.key === LOCAL_KEYS.ROOMS) {
@@ -537,11 +567,18 @@
       const cols = getCollectionNames();
       const db = initFirestoreIfReady() || (await ensureBridgeReady(2500));
       if (!db) {
-        return updateConnectionState(false, 'offline', 'Chat Offline', 'Bridge do Firebase não inicializada.');
+        const reason = global.QGFirestoreBridgeError
+          ? formatChatFirestoreError(global.QGFirestoreBridgeError)
+          : 'Bridge do Firebase não inicializada nesta página.';
+        return updateConnectionState(false, 'offline', 'Chat Offline', reason);
       }
       try {
         initFirestoreIfReady();
-        await db.collection(cols.rooms).limit(1).get();
+        await withChatTimeout(
+          db.collection(cols.rooms).limit(1).get(),
+          3500,
+          'Tempo esgotado (3,5s) ao consultar chat_salas no Firestore.'
+        );
         return updateConnectionState(true, 'online', 'Chat Online', 'Conectado ao Firestore');
       } catch (err) {
         return updateConnectionState(false, 'offline', 'Chat Offline', formatChatFirestoreError(err));
