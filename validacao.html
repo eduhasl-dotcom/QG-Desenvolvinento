@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Validação versao_v2.1 — QG do Papai</title>
+    <meta
+      name="description"
+      content="Checklist modular em sanfonas independentes por área funcional e gerador de log de correções do QG do Papai."
+    />
+    <link rel="icon" type="image/png" href="assets/imagens/logo-vertical.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="core/css/style.css" />
+    <script type="module" src="core/js/firebase-config.js"></script>
+    <script src="core/js/firebase-service.js" defer></script>
+    <script src="core/js/app.js" defer></script>
+  </head>
+  <body data-page="validation">
+    <main class="page-shell">
+      <!-- Barra Superior -->
+      <header class="inner-topbar">
+        <a href="index.html" class="back-btn tactile">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          Voltar para o QG (Index)
+        </a>
+        <h1 class="inner-topbar__title">Validação · versao_v2.1</h1>
+        <img
+          src="assets/imagens/logo-vertical.png"
+          alt="QG do Papai"
+          class="inner-topbar__logo"
+        />
+      </header>
+
+      <!-- Resumo Global -->
+      <section class="qa-summary-strip" aria-label="Resumo geral da validação">
+        <div class="qa-stat-box qa-stat-box--ok">
+          <span class="qa-stat-box__num" id="qa-count-ok">0</span>
+          <span class="qa-stat-box__label">Funcionando</span>
+        </div>
+        <div class="qa-stat-box qa-stat-box--err">
+          <span class="qa-stat-box__num" id="qa-count-err">0</span>
+          <span class="qa-stat-box__label">Com Problema</span>
+        </div>
+        <div class="qa-stat-box">
+          <span class="qa-stat-box__num" id="qa-count-pending">0</span>
+          <span class="qa-stat-box__label">Pendentes</span>
+        </div>
+      </section>
+
+      <!-- Sanfonas Independentes por Área Funcional (Módulo 1.0, Módulo 2.0 e Módulo 3.0) -->
+      <section
+        id="qa-accordion-container"
+        class="qa-accordion-stack"
+        aria-label="Módulos de validação por área funcional"
+      ></section>
+
+      <!-- Gerador e Cópia do Log de Erros -->
+      <section class="qa-actions-footer" aria-labelledby="qa-generator-title">
+        <div>
+          <h2 id="qa-generator-title" class="panel-card__title">Log de Correções</h2>
+          <p class="panel-card__subtitle">
+            Compila os itens marcados com problema e suas observações para colar direto na IA.
+          </p>
+        </div>
+
+        <textarea
+          id="qa-log-preview"
+          class="qa-log-preview"
+          readonly
+          placeholder="Marque itens como 'Com Problema' e clique abaixo para gerar o log..."
+        ></textarea>
+
+        <div class="qa-footer-buttons">
+          <button type="button" id="qa-copy-log-btn" class="btn btn--primary btn--full tactile">
+            📋 Gerar e Copiar Log de Correções
+          </button>
+          <button type="button" id="qa-save-txt-btn" class="btn btn--success tactile">
+            💾 Salvar Log (.txt)
+          </button>
+          <button type="button" id="qa-reset-btn" class="btn btn--secondary tactile">
+            Limpar marcações
+          </button>
+        </div>
+      </section>
+
+      <!-- Rodapé Compacto -->
+      <footer class="compact-footer">
+        <div class="compact-footer__left">
+          <img
+            src="assets/imagens/logo-vertical.png"
+            alt="Logo QG do Papai"
+            class="footer-logo-compact"
+          />
+          <span>Feito com muito amor pelo Papai ❤️</span>
+        </div>
+        <a href="validacao.html" class="version-link tactile">versao_v2.1</a>
+      </footer>
+    </main>
+
+    <!-- Botão Flutuante Global "versao_v2.1" -->
+    <a
+      href="validacao.html"
+      class="floating-version-btn tactile"
+      aria-label="Checklist de validação versao_v2.1"
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 11l3 3L22 4" />
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+      </svg>
+      <span>versao_v2.1</span>
+    </a>
+
+    <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+  </body>
+</html>

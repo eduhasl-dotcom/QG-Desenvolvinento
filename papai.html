@@ -1,0 +1,1068 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Administração do Papai (General) — QG do Papai</title>
+    <meta
+      name="description"
+      content="Painel Administrativo (Sala de Comando) do General no QG do Papai: usuários, 10 permissões granulares, Brawl Stars, aprovações e Google Meet."
+    />
+    <link rel="icon" type="image/png" href="assets/imagens/logo-vertical.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="core/css/style.css" />
+    <script type="module" src="core/js/firebase-config.js"></script>
+    <script src="core/js/firebase-service.js" defer></script>
+    <script src="modulos/chat/js/chat-permissions.js" defer></script>
+    <script src="modulos/chat/js/chat-firebase.js" defer></script>
+    <script src="core/js/app.js" defer></script>
+  </head>
+  <body data-page="profile" data-profile="papai">
+    <main class="page-shell">
+      <!-- Barra Superior com Menu Hambúrguer -->
+      <header class="inner-topbar">
+        <a href="lobby.html" class="back-btn tactile">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          Lobby
+        </a>
+        <h1 class="inner-topbar__title">Admin do QG</h1>
+        <div class="topbar-right-actions">
+          <button
+            type="button"
+            id="btn-admin-hamburger"
+            class="hamburger-btn tactile"
+            aria-expanded="false"
+            aria-controls="admin-hamburger-drawer"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" x2="20" y1="6" y2="6" />
+              <line x1="4" x2="20" y1="12" y2="12" />
+              <line x1="4" x2="20" y1="18" y2="18" />
+            </svg>
+            <span>Menu</span>
+          </button>
+          <img
+            src="assets/imagens/logo-vertical.png"
+            alt="QG do Papai"
+            class="inner-topbar__logo"
+          />
+        </div>
+      </header>
+
+      <!-- Menu Hambúrguer Expansível -->
+      <nav
+        id="admin-hamburger-drawer"
+        class="admin-drawer"
+        aria-label="Seções da Sala de Comando"
+        hidden
+      >
+        <div class="admin-drawer__nav">
+          <button type="button" class="admin-nav-btn is-active tactile" data-admin-section="users">
+            <span>👥 Usuários &amp; Permissões</span>
+          </button>
+          <button type="button" class="admin-nav-btn tactile" data-admin-section="chat">
+            <span>💬 Chat, Salas &amp; Figurinhas</span>
+          </button>
+          <button type="button" class="admin-nav-btn tactile" data-admin-section="approvals">
+            <span>✅ Aprovações (<span id="nav-pending-count">0</span>)</span>
+          </button>
+          <button type="button" class="admin-nav-btn tactile" data-admin-section="controls">
+            <span>🎥 Controles &amp; Brawl Stars</span>
+          </button>
+          <button type="button" class="admin-nav-btn tactile" data-admin-section="gallery">
+            <span>🖼️ Galeria &amp; Avatares</span>
+          </button>
+          <button type="button" class="admin-nav-btn tactile" data-admin-section="alerts">
+            <span>📣 Alertas &amp; Chamadas</span>
+          </button>
+          <button type="button" class="admin-nav-btn tactile" data-admin-section="all">
+            <span>📋 Ver todas as seções</span>
+          </button>
+          <button
+            type="button"
+            id="btn-admin-dev-mode"
+            class="admin-nav-btn admin-nav-btn--dev tactile"
+            aria-pressed="false"
+          >
+            <span>🛠️ Modo Desenvolvedor: Off</span>
+          </button>
+          <a
+            href="usuario.html"
+            id="btn-admin-preview-user"
+            class="admin-nav-btn tactile"
+            hidden
+          >
+            <span>🧪 Testar página do usuário</span>
+          </a>
+        </div>
+      </nav>
+
+      <!-- Faixa "Quem está online" em tempo real -->
+      <section class="online-presence-bar" aria-live="polite" aria-label="Quem está online no QG">
+        <div class="online-presence-bar__head">
+          <h2 class="online-presence-bar__title">Quem está online agora</h2>
+        </div>
+        <div id="online-presence-content">
+          <p class="online-presence-bar__empty">Que pena, todos estão offline no momento.</p>
+        </div>
+      </section>
+
+      <!-- 1. Cartão de Identidade do Perfil -->
+      <section class="profile-hero-card" aria-label="Identidade do perfil">
+        <div class="profile-hero__main">
+          <div class="profile-avatar-frame" id="profile-avatar-frame">🧔</div>
+          <div>
+            <h2 class="profile-hero__name" id="profile-display-name">Papai</h2>
+            <p class="profile-hero__meta" id="profile-meta-line">@papai · Masculino</p>
+            <span class="rank-tag rank-tag--general" id="profile-rank-badge">★ General</span>
+          </div>
+        </div>
+        <div class="profile-hero__actions">
+          <button
+            type="button"
+            id="btn-toggle-edit-profile"
+            class="btn btn--secondary tactile"
+            aria-expanded="false"
+            aria-controls="profile-edit-layer"
+          >
+            ✏️ Editar Perfil / Foto
+          </button>
+          <button
+            type="button"
+            id="btn-toggle-gallery"
+            class="btn btn--secondary tactile"
+            aria-expanded="false"
+            aria-controls="profile-gallery-layer"
+          >
+            🖼️ Galeria
+          </button>
+        </div>
+      </section>
+
+      <!-- Camada Organizada: Editar Perfil e Fotos do Papai -->
+      <section id="profile-edit-layer" class="panel-card profile-edit-layer" hidden aria-label="Editar perfil e fotos do Papai">
+        <div class="panel-card__header">
+          <div>
+            <h3 class="panel-card__title">Editar Perfil e Fotos</h3>
+            <p class="panel-card__subtitle">Atualize seu nome de exibição ou escolha sua foto de perfil</p>
+          </div>
+          <button type="button" id="btn-close-edit-profile" class="btn btn--secondary btn--sm tactile">
+            Fechar
+          </button>
+        </div>
+
+        <div class="profile-edit-sections">
+          <div class="profile-edit-subblock">
+            <h4 class="profile-edit-subblock__title">Nome de Exibição</h4>
+            <p class="profile-edit-subblock__sub">Como seu nome aparece no QG e nas salas</p>
+            <form id="papai-displayname-form">
+              <div class="field-group">
+                <label class="field-label" for="papai-displayname-input">Nome de exibição</label>
+                <input
+                  id="papai-displayname-input"
+                  type="text"
+                  class="field-input"
+                  placeholder="Ex: Papai"
+                  required
+                />
+              </div>
+              <button type="submit" class="btn btn--primary btn--full tactile">
+                Salvar meu nome
+              </button>
+            </form>
+          </div>
+
+          <div class="profile-edit-subblock">
+            <h4 class="profile-edit-subblock__title">Fotos Padrão do QG</h4>
+            <p class="profile-edit-subblock__sub">Avatares já enviados para a galeria padrão</p>
+            <div id="papai-edit-default-gallery-grid" class="photo-grid"></div>
+          </div>
+
+          <div class="profile-edit-subblock">
+            <h4 class="profile-edit-subblock__title">Minhas Fotos Pessoais</h4>
+            <p class="profile-edit-subblock__sub">Envie ou escolha uma foto pessoal para o seu avatar</p>
+            <label class="upload-drop-label tactile">
+              <input type="file" id="papai-private-photo-file" accept="image/jpeg,image/png,image/webp" />
+              <span>📸 Enviar nova foto pessoal</span>
+            </label>
+            <div id="papai-private-gallery-grid" class="photo-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Camada Organizada: Galeria em 3 Blocos do Papai -->
+      <section id="profile-gallery-layer" class="panel-card profile-edit-layer" hidden aria-label="Minha Galeria">
+        <div class="panel-card__header">
+          <div>
+            <h3 class="panel-card__title">🖼️ Minha Galeria</h3>
+            <p class="panel-card__subtitle">Fotos de perfil, mídias das conversas fixas e outras salas</p>
+          </div>
+          <button type="button" id="btn-close-gallery" class="btn btn--secondary btn--sm tactile">
+            Fechar
+          </button>
+        </div>
+
+        <div class="gallery-blocks-stack">
+          <div class="profile-edit-subblock">
+            <h4 class="profile-edit-subblock__title">1. Fotos de Perfil</h4>
+            <p class="profile-edit-subblock__sub">Fotos pessoais enviadas no seu perfil</p>
+            <div id="profile-gal-profile-grid" class="photo-grid"></div>
+          </div>
+
+          <div class="profile-edit-subblock">
+            <h4 class="profile-edit-subblock__title">2. Mídia por Chat</h4>
+            <p class="profile-edit-subblock__sub">Fotos e vídeos compartilhados por conversa</p>
+            <div id="profile-gal-chat-tabs" class="gallery-tabs-row"></div>
+            <div id="profile-gal-chat-grid" class="photo-grid"></div>
+          </div>
+
+          <div class="profile-edit-subblock">
+            <h4 class="profile-edit-subblock__title">3. Outros Chats</h4>
+            <p class="profile-edit-subblock__sub">Mídias de salas criadas (preservadas mesmo após expirar em 6h)</p>
+            <div id="profile-gal-other-grid" class="photo-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Aprovações Pendentes no Topo (Oculto quando vazio; exibido antes do Google Meet quando houver pedidos) -->
+      <section
+        id="papai-top-approvals-card"
+        class="panel-card top-approvals-card"
+        aria-labelledby="papai-top-approvals-title"
+        hidden
+      >
+        <div class="panel-card__header">
+          <div>
+            <h3 id="papai-top-approvals-title" class="panel-card__title">⏳ Aprovações Pendentes</h3>
+            <p class="panel-card__subtitle">
+              Solicitações aguardando sua liberação para entrar no QG
+            </p>
+          </div>
+        </div>
+        <div id="papai-top-approvals-list" class="users-list"></div>
+      </section>
+
+      <!-- 2. Atalhos Rápidos Compactos (Google Meet Expansível em 1º e Chat em 2º) -->
+      <section class="shortcuts-row" aria-label="Sistemas e ações rápidas">
+        <button
+          type="button"
+          id="papai-meet-compact-btn"
+          class="shortcut-card shortcut-card--meet is-on tactile"
+          aria-expanded="false"
+          aria-controls="papai-meet-expand-drawer"
+        >
+          <div class="shortcut-card__icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 13l5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5" />
+              <rect x="2" y="6" width="14" height="12" rx="3" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="shortcut-card__title">Google Meet</h3>
+            <p id="papai-meet-compact-status" class="shortcut-card__sub">Ligado · Configurar</p>
+          </div>
+        </button>
+
+        <a
+          href="./modulos/chat/chat.html"
+          class="shortcut-card shortcut-card--chat tactile"
+        >
+          <div class="shortcut-card__icon" aria-hidden="true">💬</div>
+          <div>
+            <h3 class="shortcut-card__title">Chat</h3>
+            <p class="shortcut-card__sub">Abrir salas e conversas</p>
+          </div>
+        </a>
+      </section>
+
+      <!-- Camada Expansível do Google Meet (abre ao clicar no botão compacto e recolhe após salvar) -->
+      <section
+        id="papai-meet-expand-drawer"
+        class="meet-expand-drawer"
+        aria-label="Configurar Google Meet"
+        hidden
+      >
+        <div class="meet-expand-drawer__head">
+          <div>
+            <h3 class="panel-card__title">Papai tá ON no Google Meet 🎥</h3>
+            <p id="profile-meet-subtitle" class="panel-card__subtitle">
+              Ligado · Visível para os filhos entrarem agora
+            </p>
+          </div>
+          <button type="button" id="papai-meet-close-btn" class="btn btn--secondary btn--sm tactile">
+            Fechar
+          </button>
+        </div>
+
+        <div class="meet-expand-drawer__actions">
+          <button
+            type="button"
+            id="papai-direct-meet-toggle"
+            class="meet-toggle-btn is-on tactile"
+            aria-pressed="true"
+          >
+            Ligado
+          </button>
+          <a
+            id="papai-direct-meet-enter"
+            href="https://meet.google.com/new"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="meet-enter-btn tactile"
+          >
+            Entrar na sala
+          </a>
+        </div>
+
+        <form id="papai-direct-meet-form" class="meet-expand-drawer__form">
+          <input
+            id="papai-direct-meet-url"
+            type="url"
+            class="field-input meet-admin-block__input"
+            placeholder="https://meet.google.com/seu-codigo"
+            aria-label="Link do Google Meet"
+            required
+          />
+          <button type="submit" class="btn btn--primary btn--sm tactile">
+            Salvar e aplicar
+          </button>
+        </form>
+      </section>
+
+      <!-- 3. Módulos do QG (Jogos, Financeiro, Atividades Escolares, Tarefas Diárias, Rotinas) -->
+      <section id="papai-admin-modules-section" class="panel-card admin-modules-card" aria-label="Módulos administrativos do QG">
+        <div class="panel-card__header">
+          <div>
+            <h3 class="panel-card__title">Módulos do QG</h3>
+            <p class="panel-card__subtitle">Toque em um módulo para ver o estágio, ativar para usuários ou abrir a validação</p>
+          </div>
+        </div>
+
+        <div id="admin-modules-grid" class="admin-modules-grid"></div>
+
+        <div id="admin-module-detail-drawer" class="module-detail-drawer" hidden>
+          <div class="module-detail-drawer__head">
+            <div class="module-detail-drawer__title-wrap">
+              <span id="admin-module-detail-icon" class="module-detail-drawer__icon" aria-hidden="true">🎮</span>
+              <div>
+                <h4 id="admin-module-detail-title" class="module-detail-drawer__title">Módulo</h4>
+                <span id="admin-module-detail-stage-badge" class="module-stage-pill">Em desenvolvimento</span>
+              </div>
+            </div>
+            <button type="button" id="admin-module-detail-close" class="btn btn--secondary btn--sm tactile">
+              Fechar
+            </button>
+          </div>
+
+          <p id="admin-module-detail-desc" class="module-detail-drawer__desc"></p>
+
+          <div class="module-detail-drawer__controls">
+            <div class="module-stage-row">
+              <label class="field-label" for="admin-module-stage-select">Estágio do módulo</label>
+              <select id="admin-module-stage-select" class="field-select"></select>
+            </div>
+
+            <div class="toggle-row">
+              <div class="toggle-row__info">
+                <strong>Exibir módulo para usuários</strong>
+                <span id="admin-module-active-label">Desativado · Oculto no perfil dos usuários</span>
+              </div>
+              <label class="switch" aria-label="Ativar ou desativar módulo para usuários">
+                <input type="checkbox" id="admin-module-active-toggle" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="module-detail-drawer__footer">
+              <a
+                id="admin-module-validation-link"
+                href="validacao.html"
+                class="btn btn--primary btn--sm tactile"
+              >
+                ✅ Validação deste módulo
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Seção A: Integrantes Cadastrados + Camada Oculta de Criação/Edição -->
+      <div class="admin-section-panel" data-section="users">
+        <div class="panel-grid">
+          <section id="papai-users-list-card" class="panel-card" aria-labelledby="papai-users-list-title">
+            <div class="panel-card__header">
+              <div>
+                <h3 id="papai-users-list-title" class="panel-card__title">Integrantes Cadastrados</h3>
+                <p class="panel-card__subtitle" id="papai-users-count">Carregando...</p>
+              </div>
+            </div>
+
+            <div id="papai-users-list" class="users-list"></div>
+
+            <div class="users-list-footer">
+              <button
+                type="button"
+                id="btn-load-more-users"
+                class="btn btn--secondary btn--full tactile"
+                hidden
+              >
+                Carregar mais
+              </button>
+              <button
+                type="button"
+                id="btn-open-create-user"
+                class="btn btn--primary btn--full tactile"
+              >
+                Criar usuário
+              </button>
+            </div>
+          </section>
+
+          <section id="papai-users-form-card" class="panel-card" aria-labelledby="papai-users-form-title" hidden>
+            <div class="panel-card__header">
+              <div>
+                <h3 id="papai-users-form-title" class="panel-card__title">Criar ou Gerenciar Usuários</h3>
+                <p class="panel-card__subtitle" id="papai-users-form-subtitle">
+                  Exclusivo do General: escolha a patente para pré-marcar e ajuste as 10 permissões abaixo
+                </p>
+              </div>
+              <button
+                type="button"
+                id="user-form-cancel-btn"
+                class="btn btn--secondary btn--sm tactile"
+              >
+                Fechar
+              </button>
+            </div>
+
+            <form id="papai-user-form">
+              <input type="hidden" id="form-user-id" value="" />
+
+              <div class="field-group" id="form-kind-group">
+                <span class="field-label">Tipo de cadastro</span>
+                <div class="segmented-row" id="profile-kind-selector">
+                  <button type="button" class="segment-btn tactile" data-kind="miguel">
+                    Miguel
+                  </button>
+                  <button type="button" class="segment-btn tactile" data-kind="sophia">
+                    Sophia
+                  </button>
+                  <button type="button" class="segment-btn is-active tactile" data-kind="outro">
+                    Outro usuário
+                  </button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="form-username">Nome de usuário</label>
+                <input
+                  id="form-username"
+                  type="text"
+                  class="field-input"
+                  placeholder="Ex: miguel"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="form-display-name">Nome de exibição (editável)</label>
+                <input
+                  id="form-display-name"
+                  type="text"
+                  class="field-input"
+                  placeholder="Preenche automaticamente; edite se quiser"
+                  required
+                />
+              </div>
+
+              <div class="panel-grid panel-grid--two-col" style="gap: 12px;">
+                <div class="field-group">
+                  <label class="field-label" for="form-sex">Sexo</label>
+                  <select id="form-sex" class="field-select">
+                    <option value="Masculino">Masculino</option>
+                    <option value="Feminino">Feminino</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="form-rank">Patente</label>
+                  <select id="form-rank" class="field-select">
+                    <option value="Tenente">Tenente</option>
+                    <option value="Capitão">Capitão</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Camada Expansível Automática com as 10 Permissões Individuais -->
+              <div class="permissions-expand-box" id="form-permissions-box">
+                <div class="permissions-expand-box__head">
+                  <h4 class="permissions-expand-box__title">Permissões do Usuário (Controle do General)</h4>
+                  <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);" id="form-permissions-rank-hint">
+                    Padrão da patente
+                  </span>
+                </div>
+
+                <div id="form-permissions-list" class="permissions-expand-list"></div>
+
+                <div id="form-responsible-target-wrap" class="field-group" style="margin-top: 12px; margin-bottom: 0;" hidden>
+                  <label class="field-label" for="form-responsible-for">Responde pelos convites de qual filho(a)?</label>
+                  <select id="form-responsible-for" class="field-select">
+                    <option value="miguel">Miguel</option>
+                    <option value="sophia">Sophia</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="form-password">Senha de acesso</label>
+                <input
+                  id="form-password"
+                  type="text"
+                  class="field-input"
+                  placeholder="Ex: 321"
+                  required
+                />
+              </div>
+
+              <button type="submit" id="form-user-submit-btn" class="btn btn--success btn--full tactile">
+                Cadastrar usuário no QG
+              </button>
+            </form>
+          </section>
+        </div>
+
+        <!-- Gestão de Patentes, Permissões Padrão e Exceções -->
+        <section id="papai-ranks-card" class="panel-card ranks-manager-card" aria-labelledby="papai-ranks-title">
+          <div class="panel-card__header">
+            <div>
+              <h3 id="papai-ranks-title" class="panel-card__title">🎖️ Patentes &amp; Permissões Padrão</h3>
+              <p class="panel-card__subtitle">
+                Configure as 10 permissões de cada patente ou crie novas patentes (ex.: Coronel)
+              </p>
+            </div>
+            <button
+              type="button"
+              id="btn-toggle-new-rank"
+              class="btn btn--secondary btn--sm tactile"
+              aria-expanded="false"
+              aria-controls="new-rank-drawer"
+            >
+              + Nova patente
+            </button>
+          </div>
+
+          <div id="new-rank-drawer" class="new-rank-drawer" hidden>
+            <div class="panel-grid panel-grid--two-col" style="gap: 12px;">
+              <div class="field-group" style="margin-bottom: 0;">
+                <label class="field-label" for="new-rank-name">Nome da nova patente</label>
+                <input
+                  id="new-rank-name"
+                  type="text"
+                  class="field-input"
+                  placeholder="Ex: Coronel"
+                />
+              </div>
+              <div class="field-group" style="margin-bottom: 0;">
+                <label class="field-label" for="new-rank-copy-from">Copiar permissões iniciais de</label>
+                <select id="new-rank-copy-from" class="field-select"></select>
+              </div>
+            </div>
+            <div class="new-rank-drawer__actions" style="margin-top: 12px;">
+              <button type="button" id="btn-create-rank" class="btn btn--primary btn--sm tactile">
+                Criar patente
+              </button>
+              <button type="button" id="btn-cancel-new-rank" class="btn btn--secondary btn--sm tactile">
+                Cancelar
+              </button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="rank-editor-select">Selecionar patente para configurar</label>
+            <select id="rank-editor-select" class="field-select"></select>
+          </div>
+
+          <div id="rank-exceptions-summary" class="rank-exceptions-banner is-clean"></div>
+
+          <div id="rank-permissions-list" class="permissions-expand-list"></div>
+
+          <div class="rank-save-actions">
+            <button type="button" id="btn-rank-force-save" class="rank-save-btn rank-save-btn--force tactile">
+              <span class="rank-save-btn__title">⚡ Forçar Salvar</span>
+              <span class="rank-save-btn__sub">Aplica este padrão a todos da patente e limpa exceções</span>
+            </button>
+            <button type="button" id="btn-rank-save-exceptions" class="rank-save-btn rank-save-btn--exceptions tactile">
+              <span class="rank-save-btn__title">🛡️ Salvar com Exceções</span>
+              <span class="rank-save-btn__sub">Aplica novas permissões e revisa remoções em usuários afetados</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Seção A2: Chat, Salas, Histórico (6h) & Figurinhas em 3 Camadas -->
+      <div class="admin-section-panel" data-section="chat" hidden>
+        <div class="panel-grid" style="gap: 18px;">
+          <!-- Salas de Chat & Criação/Edição -->
+          <section class="panel-card" aria-labelledby="papai-chat-rooms-admin-title">
+            <div class="panel-card__header">
+              <div>
+                <h3 id="papai-chat-rooms-admin-title" class="panel-card__title">💬 Salas de Chat (Fixas, Públicas e Privadas)</h3>
+                <p class="panel-card__subtitle">Crie ou edite salas, teste a expiração de 6h vazia e entre direto nas conversas</p>
+              </div>
+              <button type="button" id="btn-admin-toggle-history" class="btn btn--secondary btn--sm tactile">
+                📜 Histórico de Chat
+              </button>
+            </div>
+
+            <form id="admin-room-form" class="responsible-box">
+              <input type="hidden" id="admin-room-edit-id" value="" />
+              <h4 id="admin-room-form-title" class="profile-edit-subblock__title" style="margin-bottom: 10px;">
+                Criar nova sala
+              </h4>
+              <div class="field-group">
+                <label class="field-label" for="admin-room-name-input">Nome da sala</label>
+                <input
+                  id="admin-room-name-input"
+                  type="text"
+                  class="field-input"
+                  placeholder="Ex: Missão Fim de Semana, Brawl Clã..."
+                  required
+                />
+              </div>
+
+              <label class="perm-check" style="margin-bottom: 12px;">
+                <input type="checkbox" id="admin-room-private-check" />
+                <span>🔒 Criar sala privada (oculta no Lobby para quem não for convidado)</span>
+              </label>
+
+              <div id="admin-room-members-wrap" class="field-group" hidden>
+                <span class="field-label">Participantes convidados na sala privada:</span>
+                <div id="admin-room-members-grid" class="perm-grid"></div>
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="submit" id="admin-room-submit-btn" class="btn btn--primary btn--sm tactile">
+                  Salvar sala
+                </button>
+                <button type="button" id="admin-room-cancel-btn" class="btn btn--secondary btn--sm tactile" hidden>
+                  Cancelar edição
+                </button>
+              </div>
+            </form>
+
+            <div id="admin-chat-rooms-list" class="users-list"></div>
+          </section>
+
+          <!-- Histórico de Chat (Exclusivo do Papai — Salas expiradas após 6h) -->
+          <section id="admin-chat-history-card" class="panel-card" aria-labelledby="papai-chat-history-title">
+            <div class="panel-card__header">
+              <div>
+                <h3 id="papai-chat-history-title" class="panel-card__title">📜 Histórico de Chat (Exclusivo do Papai)</h3>
+                <p class="panel-card__subtitle">Salas expiradas após 6h vazias ficam arquivadas aqui com mensagens e mídias completas</p>
+              </div>
+            </div>
+            <div id="admin-chat-history-list" class="users-list"></div>
+            <div id="admin-chat-history-viewer" class="admin-history-viewer" hidden></div>
+          </section>
+
+          <!-- Gerenciador de Figurinhas e Emojis (3 Camadas Diretas) -->
+          <section class="panel-card" aria-labelledby="papai-stickers-title">
+            <div class="panel-card__header">
+              <div>
+                <h3 id="papai-stickers-title" class="panel-card__title">✨ Figurinhas &amp; Emojis (3 Camadas Diretas)</h3>
+                <p class="panel-card__subtitle">Gerencie itens diretamente em Neutro (todos), Menino (masculino) e Menina (feminino)</p>
+              </div>
+            </div>
+
+            <form id="admin-sticker-form" class="responsible-box">
+              <div class="panel-grid panel-grid--two-col" style="gap: 12px;">
+                <div class="field-group">
+                  <label class="field-label" for="sticker-kind-select">Tipo</label>
+                  <select id="sticker-kind-select" class="field-select">
+                    <option value="sticker">Figurinha animada</option>
+                    <option value="emoji">Emoji personalizado</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="sticker-layer-select">Camada direta</label>
+                  <select id="sticker-layer-select" class="field-select">
+                    <option value="neutro">Neutro (Todos)</option>
+                    <option value="menino">Menino (Masculino)</option>
+                    <option value="menina">Menina (Feminino)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="panel-grid panel-grid--two-col" style="gap: 12px;">
+                <div class="field-group">
+                  <label class="field-label" for="sticker-label-input">Nome</label>
+                  <input id="sticker-label-input" type="text" class="field-input" placeholder="Ex: Super Joinha" required />
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="sticker-symbol-input">Emoji / Ícone</label>
+                  <input id="sticker-symbol-input" type="text" class="field-input" placeholder="Ex: 🚀 ou 🦄" required />
+                </div>
+              </div>
+
+              <div class="panel-grid panel-grid--two-col" style="gap: 12px;">
+                <div class="field-group">
+                  <label class="field-label" for="sticker-anim-select">Animação da figurinha</label>
+                  <select id="sticker-anim-select" class="field-select">
+                    <option value="pulse">Pulso suave</option>
+                    <option value="bounce">Pulo alegre</option>
+                    <option value="float">Flutuar</option>
+                    <option value="wiggle">Balanço divertido</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="sticker-url-input">URL de imagem (opcional)</label>
+                  <input id="sticker-url-input" type="url" class="field-input" placeholder="https://... (opcional)" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="upload-drop-label tactile">
+                  <input type="file" id="sticker-image-file" accept="image/png,image/jpeg,image/webp,image/gif" />
+                  <span id="sticker-file-label">🖼️ Ou enviar imagem local para figurinha (salva no navegador)</span>
+                </label>
+              </div>
+
+              <button type="submit" class="btn btn--success btn--full tactile">
+                ➕ Adicionar na camada selecionada
+              </button>
+            </form>
+
+            <div class="sticker-layers-grid">
+              <div class="sticker-layer-col">
+                <h4 class="sticker-layer-col__title">🌟 Neutro (Todos)</h4>
+                <div id="admin-stickers-neutro" class="sticker-admin-list"></div>
+              </div>
+              <div class="sticker-layer-col">
+                <h4 class="sticker-layer-col__title">👦 Menino (Masculino)</h4>
+                <div id="admin-stickers-menino" class="sticker-admin-list"></div>
+              </div>
+              <div class="sticker-layer-col">
+                <h4 class="sticker-layer-col__title">👧 Menina (Feminino)</h4>
+                <div id="admin-stickers-menina" class="sticker-admin-list"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Seção B: Aprovações de Convites -->
+      <div class="admin-section-panel" data-section="approvals" hidden>
+        <section class="panel-card" aria-labelledby="papai-approvals-title">
+          <div class="panel-card__header">
+            <div>
+              <h3 id="papai-approvals-title" class="panel-card__title">Aprovações de Convites</h3>
+              <p class="panel-card__subtitle">
+                O General pode aprovar ou recusar qualquer cadastro pendente enviado por convite ou Brawl Stars
+              </p>
+            </div>
+          </div>
+          <div id="papai-approvals-list" class="users-list"></div>
+        </section>
+      </div>
+
+      <!-- Seção C: Controles do QG, Google Meet & Brawl Stars -->
+      <div class="admin-section-panel" data-section="controls" hidden>
+        <div class="panel-grid panel-grid--two-col">
+          <section class="panel-card" aria-labelledby="papai-qg-controls-title">
+            <div class="panel-card__header">
+              <div>
+                <h3 id="papai-qg-controls-title" class="panel-card__title">Controles do QG &amp; Brawl Stars</h3>
+                <p class="panel-card__subtitle">Status do Papai, Google Meet, Missão e os 3 nomes do Brawl Stars</p>
+              </div>
+            </div>
+
+            <form id="papai-config-form">
+              <div class="field-group">
+                <label class="field-label" for="papai-online-status">Status atual do Papai</label>
+                <select id="papai-online-status" class="field-select">
+                  <option value="online">🟢 Online no QG</option>
+                  <option value="ocupado">🟡 Ocupado / Trabalhando</option>
+                  <option value="ausente">⚪ Ausente no momento</option>
+                </select>
+              </div>
+
+              <div class="toggle-row">
+                <div class="toggle-row__info">
+                  <strong>Papai tá ON no Google Meet</strong>
+                  <span id="papai-meet-hint">Botão visível para os filhos</span>
+                </div>
+                <label class="switch" aria-label="Ativar ou desativar botão do Google Meet">
+                  <input type="checkbox" id="papai-meet-active" />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="papai-meet-url">Link do Google Meet</label>
+                <input
+                  id="papai-meet-url"
+                  type="url"
+                  class="field-input"
+                  placeholder="https://meet.google.com/seu-codigo"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="papai-daily-mission">Missão / Aviso do QG</label>
+                <textarea
+                  id="papai-daily-mission"
+                  class="field-textarea"
+                  placeholder="Escreva um recado ou missão do dia..."
+                  required
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="papai-family-photo">Foto da Família no rodapé da Home (URL opcional)</label>
+                <input
+                  id="papai-family-photo"
+                  type="text"
+                  class="field-input"
+                  placeholder="./uploads/padrao/familia.jpg"
+                />
+              </div>
+
+              <div class="responsible-box">
+                <span class="field-label" style="margin-bottom: 10px;">
+                  ⭐ Nomes na lista "Quem convidou você?" (Brawl Stars)
+                </span>
+                <div style="display:grid;grid-template-columns:1fr;gap:8px;">
+                  <input
+                    id="brawl-inviter-1"
+                    type="text"
+                    class="field-input"
+                    placeholder="Jogador 1 (ex: Ravenna)"
+                    required
+                  />
+                  <input
+                    id="brawl-inviter-2"
+                    type="text"
+                    class="field-input"
+                    placeholder="Jogador 2 (ex: Miguel)"
+                    required
+                  />
+                  <input
+                    id="brawl-inviter-3"
+                    type="text"
+                    class="field-input"
+                    placeholder="Jogador 3 (ex: Eduardo)"
+                    required
+                  />
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn--primary btn--full tactile">
+                Salvar controles do QG
+              </button>
+            </form>
+          </section>
+
+          <section class="panel-card" aria-labelledby="papai-brawl-pass-title">
+            <div class="panel-card__header">
+              <div>
+                <h3 id="papai-brawl-pass-title" class="panel-card__title">Configurar Senha Brawl Stars</h3>
+                <p class="panel-card__subtitle">
+                  Sua senha pessoal de 4 caracteres (letras ou números) para convidar amigos pelo botão ⭐ Brawl Stars
+                </p>
+              </div>
+            </div>
+
+            <form id="papai-brawl-pass-form">
+              <div class="field-group">
+                <label class="field-label" for="papai-brawl-pass-input">Minha senha Brawl Stars (4 dígitos)</label>
+                <input
+                  id="papai-brawl-pass-input"
+                  type="text"
+                  maxlength="4"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  class="field-input brawl-code-input"
+                  placeholder="2026"
+                  required
+                />
+                <p class="field-hint">
+                  Pode ser alterada a qualquer momento sem interferir na senha de Miguel ou Sophia.
+                </p>
+              </div>
+              <button type="submit" class="btn btn--amber btn--full tactile">
+                Salvar senha Brawl Stars do Papai
+              </button>
+            </form>
+          </section>
+        </div>
+      </div>
+
+      <!-- Seção D: Galeria do Admin (Por Usuário) & Galeria de Fotos Padrão -->
+      <div class="admin-section-panel" data-section="gallery" hidden>
+        <div class="panel-grid" style="gap: 18px;">
+          <!-- Galeria do Admin: Moderação por Usuário -->
+          <section class="panel-card" aria-labelledby="papai-admin-user-gallery-title">
+            <div class="panel-card__header">
+              <div>
+                <h3 id="papai-admin-user-gallery-title" class="panel-card__title">🛡️ Galeria do Admin (Moderação por Usuário)</h3>
+                <p class="panel-card__subtitle">Escolha um integrante para visualizar suas mídias, ocultar só para ele ou excluir do sistema</p>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="admin-gallery-user-select">Selecionar galeria do usuário</label>
+              <select id="admin-gallery-user-select" class="field-select"></select>
+            </div>
+
+            <div id="admin-gallery-user-grid" class="photo-grid"></div>
+          </section>
+
+          <!-- Galeria de Fotos Padrão -->
+          <section class="panel-card" aria-labelledby="papai-gallery-title">
+            <div class="panel-card__header">
+              <div>
+                <h3 id="papai-gallery-title" class="panel-card__title">Galeria de Avatares Padrão</h3>
+                <p class="panel-card__subtitle">Avatares padrão disponíveis para Menino e Menina</p>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="default-photo-label">Nome ou tema da foto</label>
+              <input
+                id="default-photo-label"
+                type="text"
+                class="field-input"
+                placeholder="Ex: Astronauta, Princesa, Herói..."
+              />
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Disponível para qual perfil?</span>
+              <div class="perm-grid">
+                <label class="perm-check">
+                  <input type="checkbox" id="default-photo-boy" checked />
+                  <span>Menino</span>
+                </label>
+                <label class="perm-check">
+                  <input type="checkbox" id="default-photo-girl" checked />
+                  <span>Menina</span>
+                </label>
+              </div>
+            </div>
+
+            <label class="upload-drop-label tactile">
+              <input type="file" id="default-photo-file" accept="image/jpeg,image/png,image/webp" />
+              <span>📸 Enviar foto para Galeria Padrão</span>
+            </label>
+
+            <div id="default-gallery-grid" class="photo-grid"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Seção E: Alertas e Chamadas -->
+      <div class="admin-section-panel" data-section="alerts" hidden>
+        <section class="panel-card" aria-labelledby="papai-alerts-title">
+          <div class="panel-card__header">
+            <div>
+              <h3 id="papai-alerts-title" class="panel-card__title">Alertas e Chamadas</h3>
+              <p class="panel-card__subtitle">Chamados enviados por Miguel, Sophia, Brawl Stars e família</p>
+            </div>
+          </div>
+          <div id="papai-alerts-list" class="users-list"></div>
+        </section>
+      </div>
+
+      <!-- Rodapé Compacto -->
+      <footer class="compact-footer">
+        <div class="compact-footer__left">
+          <img
+            src="assets/imagens/logo-vertical.png"
+            alt="Logo QG do Papai"
+            class="footer-logo-compact"
+          />
+          <span>Feito com muito amor pelo Papai ❤️</span>
+        </div>
+        <a href="validacao.html" class="version-link tactile">versao_v2.1</a>
+      </footer>
+    </main>
+
+    <!-- Botão Flutuante Global "versao_v2.1" -->
+    <a
+      href="validacao.html"
+      class="floating-version-btn tactile"
+      aria-label="Abrir checklist de validação versao_v2.1"
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 11l3 3L22 4" />
+        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+      </svg>
+      <span>versao_v2.1</span>
+    </a>
+
+    <!-- Modal de Confirmação ao Remover Permissões de Patente com Exceções -->
+    <div
+      id="rank-removal-modal"
+      class="qg-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rank-removal-modal-title"
+      hidden
+    >
+      <div class="qg-modal-card">
+        <div class="qg-modal-head">
+          <div>
+            <h3 id="rank-removal-modal-title" class="qg-modal-title">
+              ⚠️ Revisar remoção de permissões
+            </h3>
+            <p id="rank-removal-modal-subtitle" class="qg-modal-subtitle">
+              Usuários desta patente possuem permissões que estão sendo removidas. Escolha para cada caso:
+            </p>
+          </div>
+          <button
+            type="button"
+            id="btn-rank-modal-close"
+            class="btn btn--secondary btn--sm tactile"
+            aria-label="Fechar janela de revisão"
+          >
+            Fechar
+          </button>
+        </div>
+
+        <div class="qg-modal-body">
+          <div class="qg-modal-bulk-bar">
+            <button type="button" id="btn-rank-bulk-remove" class="btn btn--danger-outline btn--sm tactile">
+              Remover de todos
+            </button>
+            <button type="button" id="btn-rank-bulk-keep" class="btn btn--secondary btn--sm tactile">
+              Manter todas como exceção
+            </button>
+          </div>
+          <div id="rank-removal-modal-list" class="removal-review-list"></div>
+        </div>
+
+        <div class="qg-modal-footer">
+          <button type="button" id="btn-rank-modal-cancel" class="btn btn--secondary tactile">
+            Cancelar
+          </button>
+          <button type="button" id="btn-rank-modal-confirm" class="btn btn--primary tactile">
+            Confirmar e salvar alterações
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+  </body>
+</html>
