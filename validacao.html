@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Validação dev 3.6.1 — QG do Papai</title>
+    <title>Validação MVP.1 — QG do Papai</title>
     <meta
       name="description"
       content="Checklist modular em sanfonas independentes por área funcional, auditoria técnica do programador, ideias futuras e exportação completa em .MD/.TXT do QG do Papai."
@@ -15,12 +15,12 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.1" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.6.1"></script>
-    <script src="core/js/firebase-service.js?v=dev3.6.1" defer></script>
-    <script src="core/js/app.js?v=dev3.6.1" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=mvp1" />
+    <script type="module" src="core/js/firebase-config.js?v=mvp1"></script>
+    <script src="core/js/firebase-service.js?v=mvp1" defer></script>
+    <script src="core/js/app.js?v=mvp1" defer></script>
   </head>
-  <body data-page="validation">
+  <body data-page="validation" data-version-label="MVP.1">
     <main class="page-shell">
       <!-- Barra Superior -->
       <header class="inner-topbar">
@@ -30,7 +30,7 @@
           </svg>
           Voltar para Admin (Papai)
         </a>
-        <h1 class="inner-topbar__title">Validação · dev 3.6.1</h1>
+        <h1 class="inner-topbar__title">Validação · MVP.1</h1>
         <img
           src="assets/imagens/logo-vertical.png"
           alt="QG do Papai"
@@ -127,7 +127,7 @@
             <div>
               <h2 class="qa-version-header__title">Auditoria do Programador (AI Studio)</h2>
               <p class="qa-version-header__sub">
-                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 06/12/2026 (dev 3.6.1)
+                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 06/12/2026 (MVP.1)
               </p>
             </div>
             <div class="qa-version-header__right">
@@ -159,9 +159,20 @@
               <!-- 1. Implementado e funcionando -->
               <section class="qa-audit-card qa-audit-card--ok" aria-labelledby="audit-ok-title">
                 <h3 id="audit-ok-title" class="qa-audit-card__title">
-                  1. O que já está implementado e funcionando no código (dev 3.6.1)
+                  1. O que já está implementado e funcionando no código (MVP.1)
                 </h3>
                 <ul class="qa-audit-list">
+                  <li>
+                    <strong>Chat Família Portátil e autocontido em <code>chat-portatil/</code> (MVP.1):</strong>
+                    pasta independente com <code>index.html</code>, <code>firebase-config.js</code>,
+                    <code>chat.css</code> e <code>chat.js</code> usando caminhos 100% relativos, sem
+                    dependência de outras pastas ou PHP; inclui seleção rápida (<em>Papai</em>,
+                    <em>Miguel</em>, <em>Sophia</em>), 3 salas fixas em tempo real no Firestore
+                    (<code>sala_familia</code>, <code>sala_papai_miguel</code>,
+                    <code>sala_papai_sophia</code>), aviso sonoro/visual de novas mensagens,
+                    <em>Abrir câmera</em> vs <em>Galeria</em> com compressão no cliente e gravação/reprodução
+                    de áudio no PC e Android.
+                  </li>
                   <li>
                     <strong>Navegação restrita ao Admin do Papai, sem botão flutuante e exportação .MD/.TXT (dev 3.6.1):</strong>
                     botão flutuante removido de todas as páginas, rodapés públicos exibem apenas o texto da
@@ -376,7 +387,7 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <span class="version-link version-link--static">dev 3.6.1</span>
+        <span class="version-link version-link--static" data-lock-version="true">MVP.1</span>
       </footer>
     </main>
 

@@ -5241,9 +5241,10 @@
     }
 
     const currentVersionLabel =
+      (document.body && document.body.getAttribute('data-version-label')) ||
       (service.getLatestVersionLabel && service.getLatestVersionLabel()) ||
       service.buildVersion ||
-      'dev 3.6.1';
+      'MVP.1';
     const currentVersionSlug = currentVersionLabel.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.-]/g, '');
     const currentVersionFileTag = currentVersionLabel.toLowerCase().replace(/\s+/g, '_');
 
@@ -5285,6 +5286,8 @@
     const openLayers = focusSubParam
       ? new Set([focusVerParam || 'versao_2_0', focusSubParam])
       : new Set([
+          'mvp_1',
+          'mvp1_chat_portatil',
           'dev_3_0',
           'dev3_6_1_nav_export',
           'dev3_6_firestore_connection',
@@ -5300,6 +5303,7 @@
 
     function resolveItemVersionGroup(item) {
       if (item.versionGroup) return item.versionGroup;
+      if (item.moduleGroup === 'modulo_mvp1') return 'mvp_1';
       if (item.moduleGroup === 'modulo_5') return 'dev_3_0';
       if (item.moduleGroup === 'modulo_4') return 'versao_2_0';
       return 'versao_1_0';
@@ -5307,6 +5311,7 @@
 
     function resolveItemSubGroup(item) {
       if (item.subGroup) return item.subGroup;
+      if (item.moduleGroup === 'modulo_mvp1') return 'mvp1_chat_portatil';
       if (item.moduleGroup === 'modulo_5') return 'dev3_deploy_ftp';
       if (item.moduleGroup === 'modulo_4') return 'v2_layout_estrutura';
       if (item.moduleGroup === 'modulo_1') return 'modulo_1';
@@ -5326,8 +5331,10 @@
         const note = (item.note || '').trim() || 'Sem observação adicional.';
         const verGroup = resolveItemVersionGroup(item);
         const modLabel =
-          verGroup === 'dev_3_0'
-            ? (item.subversion ? 'dev ' + item.subversion : currentVersionLabel)
+          verGroup === 'mvp_1'
+            ? (item.subversion || 'MVP.1')
+            : verGroup === 'dev_3_0'
+            ? (item.subversion ? 'dev ' + item.subversion : 'dev 3.6.1')
             : verGroup === 'versao_2_0'
             ? 'Versão 2.0'
             : item.moduleGroup === 'modulo_1'
@@ -5364,9 +5371,23 @@
     function getValidationVersionStructure() {
       return [
         {
+          key: 'mvp_1',
+          title: 'MVP.1 — Chat Família Portátil (Pasta chat-portatil/)',
+          subtitle: 'Entrega atual no topo · Pacote 100% autocontido para subir direto na public_html',
+          note: 'Marco MVP.1: criação da pasta portátil chat-portatil/ (index.html, firebase-config.js, chat.css e chat.js) com identificação instantânea (Papai, Miguel e Sophia), 3 salas em tempo real no Firestore, som/alerta visual, câmera vs galeria com compressão client-side e gravação/reprodução de áudio no PC e Android, sem alterar a lógica do Hub principal.',
+          subGroups: [
+            {
+              key: 'mvp1_chat_portatil',
+              title: 'Módulo MVP.1 — Pasta chat-portatil/ Autocontida (3 Salas, Mídia e Áudio)',
+              subtitle: 'Caminhos relativos, firebase-config.js pronto para colar as chaves, tempo real, foto e microfone',
+              note: '',
+            },
+          ],
+        },
+        {
           key: 'dev_3_0',
-          title: currentVersionLabel + ' — Navegação Admin, Conexão Firestore & Base dev 3.x',
-          subtitle: 'Entrega atual no topo · Sem botão flutuante, validação no Admin do Papai, Ideias e exportação .MD/.TXT',
+          title: 'dev 3.6.1 — Navegação Admin, Conexão Firestore & Base dev 3.x',
+          subtitle: 'Entregas anteriores da linha dev 3.x preservadas integralmente',
           note: 'Atualização dev 3.6.1: removido o botão flutuante de versão (mantendo dev 3.6.1 no rodapé), acesso à validação restrito ao menu Admin do Papai (canto inferior esquerdo), seção "Ideias para o futuro / para não esquecer" e download consolidado do panorama (.md / .txt) — preservando integralmente 3.1, 3.2, 3.3, 3.4, 3.5 e 3.6.',
           subGroups: [
             {

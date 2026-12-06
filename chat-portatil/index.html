@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat Família — QG do Papai (MVP.1)</title>
+    <meta
+      name="description"
+      content="Chat portátil e autocontido da família QG do Papai com 3 salas em tempo real no Firebase Firestore, foto via câmera ou galeria e gravação de áudio."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Cpath d='M18 22h28a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H30l-10 8v-8h-2a4 4 0 0 1-4-4V26a4 4 0 0 1 4-4Z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./chat.css?v=mvp1" />
+    <script type="module" src="./firebase-config.js?v=mvp1"></script>
+    <script src="./chat.js?v=mvp1" defer></script>
+  </head>
+  <body>
+    <main class="portable-shell">
+      <!-- Cabeçalho Compacto -->
+      <header class="portable-topbar">
+        <div class="topbar-brand">
+          <div class="topbar-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          </div>
+          <div class="topbar-titles">
+            <h1 class="topbar-title">Chat Família · QG do Papai</h1>
+            <p class="topbar-meta" id="topbar-user-meta">Escolha quem está usando o aparelho</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="btn-switch-profile" class="btn-quiet tactile" hidden>
+            Trocar perfil
+          </button>
+        </div>
+      </header>
+
+      <!-- Indicador ao vivo de Conexão Firestore -->
+      <section
+        id="db-status-bar"
+        class="db-status-bar is-checking"
+        role="status"
+        aria-live="polite"
+        aria-label="Status de conexão com o Firestore"
+      >
+        <div class="db-status-bar__left">
+          <span class="db-dot" aria-hidden="true"></span>
+          <div class="db-status-texts">
+            <strong id="db-status-title" class="db-status-title">Verificando Firestore...</strong>
+            <span id="db-status-detail" class="db-status-detail">Conectando ao banco de mensagens...</span>
+          </div>
+        </div>
+        <button type="button" id="btn-recheck-db" class="db-retry-btn tactile">
+          Testar banco
+        </button>
+      </section>
+
+      <!-- Identificação Instantânea (3 botões grandes) -->
+      <section id="profile-gate" class="profile-gate-card" aria-labelledby="profile-gate-title">
+        <h2 id="profile-gate-title" class="profile-gate-title">Quem está entrando no Chat?</h2>
+        <p class="profile-gate-sub">
+          Toque no seu nome abaixo para abrir suas salas em tempo real. A escolha fica salva neste aparelho.
+        </p>
+
+        <div class="profile-choice-grid">
+          <button type="button" class="profile-pick-btn profile-pick-btn--papai tactile" data-pick-profile="papai">
+            <span class="profile-pick-btn__avatar" aria-hidden="true">🧔</span>
+            <span>
+              <span class="profile-pick-btn__label">Sou o Papai</span>
+              <span class="profile-pick-btn__hint">Família · Miguel · Sophia</span>
+            </span>
+          </button>
+
+          <button type="button" class="profile-pick-btn profile-pick-btn--miguel tactile" data-pick-profile="miguel">
+            <span class="profile-pick-btn__avatar" aria-hidden="true">👦</span>
+            <span>
+              <span class="profile-pick-btn__label">Sou o Miguel</span>
+              <span class="profile-pick-btn__hint">Família · Papai e Miguel</span>
+            </span>
+          </button>
+
+          <button type="button" class="profile-pick-btn profile-pick-btn--sophia tactile" data-pick-profile="sophia">
+            <span class="profile-pick-btn__avatar" aria-hidden="true">👧</span>
+            <span>
+              <span class="profile-pick-btn__label">Sou a Sophia</span>
+              <span class="profile-pick-btn__hint">Família · Papai e Sophia</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Área Ativa do Chat -->
+      <section id="chat-workspace" class="chat-workspace" hidden>
+        <nav id="room-switcher" class="room-switcher" aria-label="Salas disponíveis"></nav>
+
+        <section class="chat-stage" aria-label="Conversa da sala">
+          <div class="chat-stage-header">
+            <div>
+              <h2 id="room-stage-title" class="chat-stage-header__title">Família (Os 3 juntos)</h2>
+              <p id="room-stage-sub" class="chat-stage-header__sub">Papai · Miguel · Sophia</p>
+            </div>
+          </div>
+
+          <div id="new-msg-banner" class="new-msg-banner" hidden></div>
+
+          <div id="messages-feed" class="messages-feed" aria-live="polite"></div>
+
+          <!-- Gaveta Separada: Abrir Câmera vs Galeria -->
+          <div id="media-drawer" class="media-drawer" hidden>
+            <div class="media-drawer__head">
+              <strong>Enviar Foto</strong>
+              <button type="button" id="btn-close-media" class="media-drawer__close tactile" aria-label="Fechar opções de foto">
+                ✕
+              </button>
+            </div>
+            <div class="media-drawer__grid">
+              <label class="media-option-card tactile">
+                <input
+                  type="file"
+                  id="input-camera-photo"
+                  accept="image/*"
+                  capture="environment"
+                />
+                <span class="media-option-card__icon" aria-hidden="true">📷</span>
+                <span class="media-option-card__title">Abrir câmera</span>
+                <span class="media-option-card__sub">Tirar foto agora</span>
+              </label>
+
+              <label class="media-option-card tactile">
+                <input
+                  type="file"
+                  id="input-gallery-photo"
+                  accept="image/*"
+                />
+                <span class="media-option-card__icon" aria-hidden="true">🖼️</span>
+                <span class="media-option-card__title">Galeria</span>
+                <span class="media-option-card__sub">Escolher imagem salva</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Barra de Gravação de Áudio -->
+          <div id="recording-bar" class="recording-bar" hidden>
+            <div class="recording-bar__info">
+              <span class="rec-dot" aria-hidden="true"></span>
+              <span id="recording-status-text">Gravando áudio...</span>
+              <strong id="recording-timer">00:00</strong>
+            </div>
+            <div class="recording-bar__actions">
+              <button type="button" id="btn-cancel-audio" class="btn-rec-cancel tactile">
+                Cancelar
+              </button>
+              <button type="button" id="btn-send-audio" class="btn-rec-send tactile">
+                Enviar áudio
+              </button>
+            </div>
+          </div>
+
+          <!-- Barra Inferior Composer -->
+          <form id="composer-form" class="composer-bar" autocomplete="off">
+            <button
+              type="button"
+              id="btn-toggle-media"
+              class="composer-tool-btn tactile"
+              aria-label="Abrir câmera ou galeria"
+              title="Foto (Câmera ou Galeria)"
+            >
+              📷
+            </button>
+            <input
+              type="text"
+              id="composer-text-input"
+              class="composer-input"
+              placeholder="Escreva uma mensagem..."
+              maxlength="1200"
+            />
+            <button
+              type="button"
+              id="btn-record-audio"
+              class="composer-tool-btn tactile"
+              aria-label="Gravar mensagem de áudio"
+              title="Gravar áudio"
+            >
+              🎤
+            </button>
+            <button
+              type="submit"
+              id="btn-send-text"
+              class="composer-send-btn tactile"
+              aria-label="Enviar mensagem"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m22 2-7 20-4-9-9-4Z" />
+                <path d="M22 2 11 13" />
+              </svg>
+            </button>
+          </form>
+        </section>
+      </section>
+
+      <footer class="portable-footer">
+        <span>Feito com amor pelo Papai ❤️ · Chat Portátil</span>
+        <span class="portable-version">MVP.1</span>
+      </footer>
+    </main>
+
+    <!-- Visualizador de Foto Ampliada -->
+    <div id="image-lightbox" class="lightbox-backdrop" hidden>
+      <img id="lightbox-img" class="lightbox-img" src="" alt="Foto ampliada" />
+      <button type="button" id="btn-close-lightbox" class="lightbox-close tactile">Fechar foto</button>
+    </div>
+
+    <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+  </body>
+</html>

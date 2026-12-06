@@ -1085,6 +1085,41 @@
       note: '',
     },
 
+    // --- MVP.1 — Chat Família Portátil (Pasta chat-portatil/) ---
+    {
+      id: 'mvp1_portatil_estrutura',
+      moduleGroup: 'modulo_mvp1',
+      versionGroup: 'mvp_1',
+      subGroup: 'mvp1_chat_portatil',
+      subversion: 'MVP.1',
+      title: '[MVP.1] Pasta chat-portatil/ autocontida (caminhos 100% relativos e firebase-config.js)',
+      description: 'Pasta chat-portatil/ pronta para subir na public_html sem depender de core/, assets/, modulos/ ou PHP, com área destacada no topo do firebase-config.js para colar as chaves do Firebase.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'mvp1_portatil_perfis_salas',
+      moduleGroup: 'modulo_mvp1',
+      versionGroup: 'mvp_1',
+      subGroup: 'mvp1_chat_portatil',
+      subversion: 'MVP.1',
+      title: '[MVP.1] Identificação instantânea (Papai, Miguel, Sophia) e 3 salas em tempo real',
+      description: '3 botões grandes salvos no localStorage com botão Trocar perfil, status ao vivo do Firestore (verde/vermelho) e 3 salas fixas via onSnapshot: Família, Papai e Miguel, e Papai e Sophia.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'mvp1_portatil_midia_audio',
+      moduleGroup: 'modulo_mvp1',
+      versionGroup: 'mvp_1',
+      subGroup: 'mvp1_chat_portatil',
+      subversion: 'MVP.1',
+      title: '[MVP.1] Texto com aviso sonoro/visual, câmera vs galeria comprimida e áudio no PC/Android',
+      description: 'Mensagens de texto com som e banner de chegada, opções separadas Abrir câmera e Galeria com compressão client-side e gravação/reprodução de áudio funcionando no PC e no Android.',
+      status: 'pending',
+      note: '',
+    },
+
     // --- dev 3.6.1 — Navegação da Validação no Admin, Rodapé & Exportação .MD/.TXT ---
     {
       id: 'dev3_6_1_nav_admin_no_float',
@@ -3889,6 +3924,7 @@
     if (typeof document === 'undefined') return;
     const versionLabel = resolveLatestDevVersionLabel();
     document.querySelectorAll('.version-link').forEach(function (el) {
+      if (el.hasAttribute('data-lock-version')) return;
       el.textContent = versionLabel;
       if (el.tagName === 'A' && el.hasAttribute('title')) {
         el.setAttribute('title', 'Abrir validação ' + versionLabel);
