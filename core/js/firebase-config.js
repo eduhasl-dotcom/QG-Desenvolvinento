@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Configuração Centralizada do Firebase Firestore (dev 3.6)
+ * QG do Papai — Configuração Centralizada do Firebase Firestore (dev 3.6.1)
  *
  * Projeto: qgdopapai-com-br
  * SDK Modular Web v13.4.0 via ES Modules + Ponte global para o Hub Central e Módulos.
@@ -16,6 +16,7 @@ import {
 import {
   initializeFirestore,
   getFirestore,
+  setLogLevel,
   collection,
   doc,
   getDoc,
@@ -30,6 +31,14 @@ import {
   limit,
   writeBatch,
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+try {
+  // Evita que falhas transitórias ou de acesso ao serviço disparem console.error automático do SDK;
+  // todos os erros continuam sendo tratados e exibidos via Promise/probeServer nos indicadores do app.
+  setLogLevel("silent");
+} catch (_) {
+  // Ignora caso não suportado
+}
 
 const firebaseConfig = {
   apiKey: "AIzaSyAfznsCDVIo-7MZ2SPaPLGCzYWBm5hhYFo",
@@ -55,7 +64,7 @@ try {
   }
 } catch (err) {
   initError = err || new Error("Falha ao inicializar Firebase App/Firestore.");
-  console.error("[QGFirebaseConfig] Erro ao inicializar Firebase:", initError);
+  console.warn("[QGFirebaseConfig] Aviso ao inicializar Firebase:", initError);
 }
 
 export const db = dbInstance;
@@ -356,12 +365,40 @@ async function probeServer(collectionName = "logs_validacao", timeoutMs = 3500) 
     };
   }
 
+  const restPromise = probeFirestoreRest(targetCol, Math.min(timeoutMs, 2800));
+  const sdkPromise = withPromiseTimeout(
+    wrapCollectionRef(targetCol).limit(1).getFromServer(),
+    timeoutMs,
+    "Tempo esgotado (" + (timeoutMs / 1000).toFixed(1).replace(".", ",") + "s) ao testar leitura em " + targetCol + " no Firestore."
+  );
+
   try {
-    await withPromiseTimeout(
-      wrapCollectionRef(targetCol).limit(1).getFromServer(),
-      timeoutMs,
-      "Tempo esgotado (" + (timeoutMs / 1000).toFixed(1).replace(".", ",") + "s) ao testar leitura em " + targetCol + " no Firestore."
-    );
+    const fastCheck = await Promise.race([
+      sdkPromise.then((snap) => ({ kind: "sdk-ok", snap })),
+      restPromise.then((diag) => ({ kind: "rest", diag })),
+    ]);
+
+    if (
+      fastCheck &&
+      fastCheck.kind === "rest" &&
+      fastCheck.diag &&
+      !fastCheck.diag.ok &&
+      (fastCheck.diag.errorCode === "service-access-denied" ||
+        fastCheck.diag.errorCode === "database-not-found" ||
+        fastCheck.diag.errorCode === "invalid-api-key")
+    ) {
+      sdkPromise.catch(function () {});
+      return {
+        ok: false,
+        online: false,
+        detail: fastCheck.diag.detail,
+        reason: fastCheck.diag.detail,
+        errorCode: fastCheck.diag.errorCode,
+        checkedAt: new Date().toISOString(),
+      };
+    }
+
+    await sdkPromise;
     return {
       ok: true,
       online: true,
@@ -379,7 +416,7 @@ async function probeServer(collectionName = "logs_validacao", timeoutMs = 3500) 
       classified.code === "service-access-denied" ||
       classified.code === "database-not-found"
     ) {
-      const restDiag = await probeFirestoreRest(targetCol, 2800);
+      const restDiag = await restPromise;
       if (restDiag && !restDiag.ok && restDiag.errorCode && restDiag.errorCode !== "timeout") {
         return {
           ok: false,
@@ -450,7 +487,7 @@ const firestoreBridge = dbInstance
 
 if (typeof window !== "undefined") {
   window.QGFirebaseConfig = {
-    version: "dev 3.6",
+    version: "dev 3.6.1",
     credentials: firebaseConfig,
     chatCollections: CHAT_COLLECTIONS,
     hubCollections: HUB_COLLECTIONS,

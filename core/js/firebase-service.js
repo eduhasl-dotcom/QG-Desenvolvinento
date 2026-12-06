@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6.1)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
@@ -26,7 +26,7 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const LATEST_DEV_SUBVERSION = '3.6';
+  const LATEST_DEV_SUBVERSION = '3.6.1';
   const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
@@ -518,7 +518,7 @@
     {
       id: 'alerta_boas_vindas',
       fromUser: 'Sistema QG',
-      message: 'Versão dev 3.6 ativa! Conexão Firestore com long-polling automático, sonda direta no servidor e diagnóstico exato de erros na validação.',
+      message: 'Versão dev 3.6.1 ativa! Validação restrita ao menu Admin do Papai, botão flutuante removido, Ideias para o futuro e exportação consolidada em .MD/.TXT.',
       type: 'info',
       read: false,
       createdAt: new Date().toISOString(),
@@ -1081,6 +1081,30 @@
       subversion: '2.1',
       title: '[2.1] Módulo Rotinas — Estágio, ativação e aviso amigável no usuário',
       description: 'Controlado pelo Admin com estágio editável, ativação/desativação em qg_config e aviso amigável no ambiente do usuário.',
+      status: 'pending',
+      note: '',
+    },
+
+    // --- dev 3.6.1 — Navegação da Validação no Admin, Rodapé & Exportação .MD/.TXT ---
+    {
+      id: 'dev3_6_1_nav_admin_no_float',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_1_nav_export',
+      subversion: '3.6.1',
+      title: '[dev 3.6.1] Botão flutuante removido e acesso à validação restrito ao menu do Admin (papai.html)',
+      description: 'Todas as telas exibem dev 3.6.1 apenas no rodapé sem links públicos; o atalho da validação fica no canto inferior esquerdo do menu do Admin.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_6_1_ideas_export_md_txt',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_1_nav_export',
+      subversion: '3.6.1',
+      title: '[dev 3.6.1] Seção "Ideias para o futuro" e download consolidado (.md / .txt) na validação',
+      description: 'Confere a camada "Ideias para o futuro / para não esquecer" e o botão final que baixa o panorama completo (marcados, não marcados, observações, auditoria e ideias).',
       status: 'pending',
       note: '',
     },
@@ -3866,14 +3890,12 @@
     const versionLabel = resolveLatestDevVersionLabel();
     document.querySelectorAll('.version-link').forEach(function (el) {
       el.textContent = versionLabel;
-      if (el.hasAttribute('title')) {
+      if (el.tagName === 'A' && el.hasAttribute('title')) {
         el.setAttribute('title', 'Abrir validação ' + versionLabel);
       }
     });
-    document.querySelectorAll('.floating-version-btn').forEach(function (btn) {
-      const span = btn.querySelector('span');
-      if (span) span.textContent = versionLabel;
-      btn.setAttribute('aria-label', 'Abrir checklist de validação ' + versionLabel);
+    document.querySelectorAll('.admin-drawer__validation-sub').forEach(function (el) {
+      el.textContent = versionLabel;
     });
   }
 

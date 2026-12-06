@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Validação dev 3.6 — QG do Papai</title>
+    <title>Validação dev 3.6.1 — QG do Papai</title>
     <meta
       name="description"
-      content="Checklist modular em sanfonas independentes por área funcional, auditoria técnica do programador e gerador de log de correções do QG do Papai."
+      content="Checklist modular em sanfonas independentes por área funcional, auditoria técnica do programador, ideias futuras e exportação completa em .MD/.TXT do QG do Papai."
     />
     <link rel="icon" type="image/png" href="assets/imagens/logo-vertical.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,22 +15,22 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.6" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.6"></script>
-    <script src="core/js/firebase-service.js?v=dev3.6" defer></script>
-    <script src="core/js/app.js?v=dev3.6" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.1" />
+    <script type="module" src="core/js/firebase-config.js?v=dev3.6.1"></script>
+    <script src="core/js/firebase-service.js?v=dev3.6.1" defer></script>
+    <script src="core/js/app.js?v=dev3.6.1" defer></script>
   </head>
   <body data-page="validation">
     <main class="page-shell">
       <!-- Barra Superior -->
       <header class="inner-topbar">
-        <a href="index.html" class="back-btn tactile">
+        <a href="papai.html" class="back-btn tactile">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m15 18-6-6 6-6" />
           </svg>
-          Voltar para o QG (Index)
+          Voltar para Admin (Papai)
         </a>
-        <h1 class="inner-topbar__title">Validação · dev 3.6</h1>
+        <h1 class="inner-topbar__title">Validação · dev 3.6.1</h1>
         <img
           src="assets/imagens/logo-vertical.png"
           alt="QG do Papai"
@@ -74,7 +74,7 @@
         </button>
       </section>
 
-      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.6 no topo, Versão 2.0 e Versão 1.0 congelada) -->
+      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.6.1 no topo, Versão 2.0 e Versão 1.0 congelada) -->
       <section
         id="qa-accordion-container"
         class="qa-accordion-stack"
@@ -127,7 +127,7 @@
             <div>
               <h2 class="qa-version-header__title">Auditoria do Programador (AI Studio)</h2>
               <p class="qa-version-header__sub">
-                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 06/12/2026 (dev 3.6)
+                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 06/12/2026 (dev 3.6.1)
               </p>
             </div>
             <div class="qa-version-header__right">
@@ -159,9 +159,16 @@
               <!-- 1. Implementado e funcionando -->
               <section class="qa-audit-card qa-audit-card--ok" aria-labelledby="audit-ok-title">
                 <h3 id="audit-ok-title" class="qa-audit-card__title">
-                  1. O que já está implementado e funcionando no código (dev 3.6)
+                  1. O que já está implementado e funcionando no código (dev 3.6.1)
                 </h3>
                 <ul class="qa-audit-list">
+                  <li>
+                    <strong>Navegação restrita ao Admin do Papai, sem botão flutuante e exportação .MD/.TXT (dev 3.6.1):</strong>
+                    botão flutuante removido de todas as páginas, rodapés públicos exibem apenas o texto da
+                    versão (sem link para validação), acesso movido para o rodapé esquerdo do menu do
+                    Admin (<code>papai.html</code>), camada <em>Ideias para o futuro / para não esquecer</em>
+                    e download consolidado do panorama completo em <code>.md</code> e <code>.txt</code>.
+                  </li>
                   <li>
                     <strong>Transporte <code>long-polling</code> e sonda direta no servidor Firestore (dev 3.6):</strong>
                     <code>core/js/firebase-config.js</code> inicializa com
@@ -282,6 +289,83 @@
         </article>
       </section>
 
+      <!-- Ideias para o futuro / para não esquecer -->
+      <section
+        id="qa-future-ideas-container"
+        class="qa-ideas-section"
+        aria-label="Ideias para o futuro / para não esquecer"
+      >
+        <article id="qa-future-ideas" class="qa-version-layer qa-ideas-layer is-open">
+          <button
+            type="button"
+            id="qa-future-ideas-toggle"
+            class="qa-version-header qa-ideas-header tactile"
+            aria-expanded="true"
+            aria-controls="qa-future-ideas-body"
+          >
+            <div>
+              <h2 class="qa-version-header__title">Ideias para o futuro / para não esquecer</h2>
+              <p class="qa-version-header__sub">
+                Anotações de evolução planejadas para próximas versões do QG do Papai
+              </p>
+            </div>
+            <div class="qa-version-header__right">
+              <span class="qa-ideas-badge">Backlog</span>
+              <svg
+                class="qa-chevron"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+          </button>
+
+          <div id="qa-future-ideas-body" class="qa-version-body">
+            <div class="qa-ideas-box">
+              <p>
+                <strong>Moderação de Chat (Palavras Ofensivas e Controle de Sala):</strong>
+                Implementar filtro automático contra palavrões, ofensas e termos de baixo calão no
+                envio de mensagens (com normalização de variações simples e aviso imediato), aliado
+                ao controle de acesso/presença do moderador (ex.: liberar salas de convidados de
+                jogos quando o Papai estiver online) e ações rápidas de moderação para manter o
+                ambiente seguro.
+              </p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Exportação Consolidada (.MD / .TXT) — Último bloco de ação da página -->
+      <section class="qa-export-section" aria-labelledby="qa-export-panorama-title">
+        <div class="qa-export-card">
+          <div>
+            <h2 id="qa-export-panorama-title" class="panel-card__title">
+              Exportar Panorama Completo da Validação
+            </h2>
+            <p class="panel-card__subtitle">
+              Gera o relatório completo com versão atual, itens marcados e não marcados em tópicos,
+              observações, Auditoria do Programador e Ideias para o futuro.
+            </p>
+          </div>
+          <div class="qa-export-buttons">
+            <button type="button" id="qa-download-full-txt-btn" class="btn btn--secondary tactile">
+              📄 Baixar Panorama Completo (.txt)
+            </button>
+            <button type="button" id="qa-download-md-btn" class="btn btn--primary tactile">
+              📝 Baixar Panorama Completo (.md)
+            </button>
+          </div>
+        </div>
+      </section>
+
       <!-- Rodapé Compacto -->
       <footer class="compact-footer">
         <div class="compact-footer__left">
@@ -292,22 +376,9 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <a href="validacao.html" class="version-link tactile">dev 3.6</a>
+        <span class="version-link version-link--static">dev 3.6.1</span>
       </footer>
     </main>
-
-    <!-- Botão Flutuante Global "dev 3.6" -->
-    <a
-      href="validacao.html"
-      class="floating-version-btn tactile"
-      aria-label="Abrir checklist de validação dev 3.6"
-    >
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M9 11l3 3L22 4" />
-        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-      </svg>
-      <span>dev 3.6</span>
-    </a>
 
     <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
   </body>

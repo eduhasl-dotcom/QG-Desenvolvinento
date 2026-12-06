@@ -124,12 +124,12 @@ textarea {
   width: 100%;
   max-width: 980px;
   margin: 0 auto;
-  padding: 16px 16px 92px;
+  padding: 16px 16px 42px;
 }
 
 @media (min-width: 768px) {
   .page-shell {
-    padding: 28px 24px 98px;
+    padding: 28px 24px 48px;
   }
 }
 
@@ -554,6 +554,17 @@ textarea {
   background: #dbeafe;
 }
 
+.version-link--static {
+  cursor: default;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
+.version-link--static:hover {
+  background: var(--bg-subtle);
+}
+
 .compact-footer {
   margin-top: 28px;
   padding: 14px 16px;
@@ -574,34 +585,6 @@ textarea {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary);
-}
-
-/* ==========================================================================
-   3. Botão Flutuante Global de Versão (dev 3.0 · Todas as páginas)
-   ========================================================================== */
-.floating-version-btn {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 50;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 42px;
-  padding: 8px 14px;
-  border-radius: 12px;
-  background: #0f172a;
-  color: #ffffff;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: var(--shadow-float);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  white-space: nowrap;
-}
-
-.floating-version-btn:hover {
-  background: #1e293b;
 }
 
 /* ==========================================================================
@@ -1878,6 +1861,64 @@ textarea {
 
 .admin-section-panel[hidden] {
   display: none !important;
+}
+
+.admin-drawer__footer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.admin-drawer__validation-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  max-width: 100%;
+}
+
+.admin-drawer__validation-link:hover {
+  background: var(--brand-blue-soft);
+  border-color: #bfdbfe;
+  color: var(--brand-blue-dark);
+}
+
+.admin-drawer__validation-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #dbeafe;
+  color: var(--brand-blue-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.admin-drawer__validation-texts {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.admin-drawer__validation-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
 /* Responsável, Convites e Aprovações */
@@ -4038,4 +4079,79 @@ textarea {
 .qa-sync-status.is-saving .qa-sync-status__dot {
   background: #d97706;
   box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.2);
+}
+
+/* ==========================================================================
+   11. Ideias para o Futuro & Exportação Consolidada (.MD / .TXT) — dev 3.6.1
+   ========================================================================== */
+.qa-ideas-section {
+  margin-top: 18px;
+}
+
+.qa-ideas-layer {
+  border-color: #fde68a;
+  background: var(--bg-surface);
+}
+
+.qa-ideas-header {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+}
+
+.qa-ideas-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #fde68a;
+  color: #92400e;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.qa-ideas-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #fde68a;
+  background: #fffbeb;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.qa-ideas-box p {
+  margin: 0;
+}
+
+.qa-export-section {
+  margin-top: 18px;
+}
+
+.qa-export-card {
+  background: var(--bg-surface);
+  border: 1.5px solid #bfdbfe;
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qa-export-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 600px) {
+  .qa-export-buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .qa-export-buttons .btn {
+    flex: 1 1 220px;
+  }
 }

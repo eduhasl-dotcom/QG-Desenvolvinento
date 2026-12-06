@@ -5243,7 +5243,7 @@
     const currentVersionLabel =
       (service.getLatestVersionLabel && service.getLatestVersionLabel()) ||
       service.buildVersion ||
-      'dev 3.6';
+      'dev 3.6.1';
     const currentVersionSlug = currentVersionLabel.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.-]/g, '');
     const currentVersionFileTag = currentVersionLabel.toLowerCase().replace(/\s+/g, '_');
 
@@ -5262,6 +5262,19 @@
       });
     }
 
+    const futureIdeasLayer = document.getElementById('qa-future-ideas');
+    const futureIdeasToggleBtn = document.getElementById('qa-future-ideas-toggle');
+    if (futureIdeasLayer && futureIdeasToggleBtn) {
+      futureIdeasToggleBtn.addEventListener('click', function () {
+        const nextOpen = !futureIdeasLayer.classList.contains('is-open');
+        futureIdeasLayer.classList.toggle('is-open', nextOpen);
+        futureIdeasToggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      });
+    }
+
+    const downloadMdBtn = document.getElementById('qa-download-md-btn');
+    const downloadFullTxtBtn = document.getElementById('qa-download-full-txt-btn');
+
     const urlParams = new URLSearchParams(global.location.search || '');
     const focusVerParam = (urlParams.get('ver') || '').trim();
     const focusSubParam = (urlParams.get('sub') || '').trim();
@@ -5273,6 +5286,7 @@
       ? new Set([focusVerParam || 'versao_2_0', focusSubParam])
       : new Set([
           'dev_3_0',
+          'dev3_6_1_nav_export',
           'dev3_6_firestore_connection',
           'dev3_5_login_firestore_fix',
           'dev3_4_firestore_real',
@@ -5345,6 +5359,292 @@
         if (item.note) lines.push('   Obs: ' + item.note);
       });
       return lines.join('\n');
+    }
+
+    function getValidationVersionStructure() {
+      return [
+        {
+          key: 'dev_3_0',
+          title: currentVersionLabel + ' — Navegação Admin, Conexão Firestore & Base dev 3.x',
+          subtitle: 'Entrega atual no topo · Sem botão flutuante, validação no Admin do Papai, Ideias e exportação .MD/.TXT',
+          note: 'Atualização dev 3.6.1: removido o botão flutuante de versão (mantendo dev 3.6.1 no rodapé), acesso à validação restrito ao menu Admin do Papai (canto inferior esquerdo), seção "Ideias para o futuro / para não esquecer" e download consolidado do panorama (.md / .txt) — preservando integralmente 3.1, 3.2, 3.3, 3.4, 3.5 e 3.6.',
+          subGroups: [
+            {
+              key: 'dev3_6_1_nav_export',
+              title: 'Módulo 3.6.1 — Navegação Admin da Validação, Rodapé & Exportação .MD/.TXT',
+              subtitle: 'Sem botão flutuante, acesso no canto inferior esquerdo do menu do Papai, Ideias e download consolidado',
+              note: '',
+            },
+            {
+              key: 'dev3_6_firestore_connection',
+              title: 'Módulo 3.6 — Conexão Real, Transporte & Diagnóstico do Firestore',
+              subtitle: 'SDK long-polling automático, sonda direta no servidor e mensagem de erro exata',
+              note: '',
+            },
+            {
+              key: 'dev3_5_login_firestore_fix',
+              title: 'Módulo 3.5 — Login (123) Destravado & Verificação Rápida do Firestore',
+              subtitle: 'Fallback seguro de login, timeout curto no probe de banco e resposta real ok/online',
+              note: '',
+            },
+            {
+              key: 'dev3_4_firestore_real',
+              title: 'Módulo 3.4 — Firestore Real, Indicador Chat Admin & Sessão/Mídia do Chat',
+              subtitle: 'Persistência confirmatória sem falso sucesso, Chat Online/Offline, sala Família e upload real',
+              note: '',
+            },
+            {
+              key: 'dev3_versao_auditoria',
+              title: 'Módulo 3.3 — Indicador Global (dev 3.6.1) & Auditoria do Programador',
+              subtitle: 'Numeração sequencial sempre com último subnúmero e diagnóstico técnico do código',
+              note: '',
+            },
+            {
+              key: 'dev3_firestore_chat',
+              title: 'Módulo 3.2 — Firestore, Câmera/Áudio do Chat & Logs de Validação',
+              subtitle: 'Persistência no Firebase, câmera e áudio no chat isolado e exportação de log',
+              note: '',
+            },
+            {
+              key: 'dev3_deploy_ftp',
+              title: 'Módulo 3.1 — Deploy FTP Estável & Estrutura em dev.qgdopapai.com.br',
+              subtitle: 'Envio completo sem ECONNRESET/425, carregamento de páginas/pastas e caminhos relativos',
+              note: '',
+            },
+          ],
+        },
+        {
+          key: 'versao_2_0',
+          title: 'Versão 2.0 — Hub Modular, Usuário Único & Módulos (versao_v2.1)',
+          subtitle: 'Entrega anterior preservada · Numeração sequencial dentro da Versão 2.0',
+          note: 'Atualização versao_v2.1: Google Meet padronizado em 1º lugar (Chat em 2º) com expansão em cascata, Jogos movido para Módulos do QG com aviso explicativo amigável, limpeza do Lobby, painel de administração por módulo (Estágio, Ativação e Validação) e Versão 1.0 congelada.',
+          subGroups: [
+            {
+              key: 'v2_layout_estrutura',
+              title: 'Módulo 1.2 — Layout, Meet Compacto, Ordem dos Botões & Lobby Limpo',
+              subtitle: 'Google Meet 1º + Chat 2º uniformes, expansão em cascata, Jogos em Módulos e limpeza do Lobby',
+              note: '',
+            },
+            {
+              key: 'v2_usuarios_permissoes',
+              title: 'Módulo 2.1 — Usuários, Patentes, Exceções & Permissões',
+              subtitle: 'Firestore qgdopapai-com-br, Patentes com 2 modos de salvar, Aprovações no topo e Modo Desenvolvedor',
+              note: '',
+            },
+            {
+              key: 'v2_modulos_qg',
+              title: 'Módulo 4.1 — Módulos do QG (Jogos, Financeiro, Escolares, Tarefas e Rotinas)',
+              subtitle: 'Controle de estágio, ativação para usuários e link direto de validação por módulo',
+              note: '',
+            },
+          ],
+        },
+        {
+          key: 'versao_1_0',
+          title: 'Versão 1.0 — Base Original (Módulos 1.0, 2.0 e 3.0)',
+          subtitle: 'Módulos anteriores preservados integralmente dentro da Versão 1.0',
+          note: '',
+          subGroups: [
+            {
+              key: 'modulo_1',
+              title: 'Módulo 1.0 — Layout, Design & Identidade Visual',
+              subtitle: 'Logotipos oficiais, Google Meet, atalhos, rodapés e Mobile-First',
+              note: '',
+            },
+            {
+              key: 'modulo_2',
+              title: 'Módulo 2.0 — Usuários, Patentes & Permissões (2.4)',
+              subtitle: 'Meet direto no Lobby/Admin, Editar Perfil organizado, Salas de Chat Ativas + 3 salas fixas, Brawl Stars e permissões',
+              note: 'Atualização 2.4 (sobre 2.0 + 2.1 + 2.2 + 2.3): controle direto do Meet no Lobby/Admin do Papai (link, ligado verde/desligado cinza e entrar), Meet oculto nos usuários quando desligado, card limpo com Editar Perfil/Foto em camada organizada e Salas de Chat Ativas + 3 salas fixas (Família, Miguel/Papai, Sophia/Papai).',
+            },
+            {
+              key: 'modulo_3',
+              title: 'Módulo 3.0 — Chat Isolado, Firebase & Deploy FTP',
+              subtitle: 'Deploy FTP automático, chat isolado, Firebase em tempo real e Galeria',
+              note: 'Histórico v1.4: GitHub Pages ficou pendente/deixado para depois; deploy automático via FTP configurado para o domínio oficial (qgdopapai.com.br) na branch main.',
+            },
+          ],
+        },
+      ];
+    }
+
+    function normalizeInlineText(value) {
+      return String(value || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function buildCompleteValidationPanorama(items, format) {
+      const isMd = format === 'md';
+      const allItems = Array.isArray(items) ? items : [];
+      const okItems = allItems.filter(function (i) { return i.status === 'ok'; });
+      const errItems = allItems.filter(function (i) { return i.status === 'error'; });
+      const pendingItems = allItems.filter(function (i) { return i.status !== 'ok' && i.status !== 'error'; });
+
+      const syncTitleEl = document.getElementById('qa-sync-status-title');
+      const syncDetailEl = document.getElementById('qa-sync-status-detail');
+      const syncTitle = normalizeInlineText(syncTitleEl && syncTitleEl.textContent) || 'Não verificado';
+      const syncDetail = normalizeInlineText(syncDetailEl && syncDetailEl.textContent) || '';
+
+      const groupedBySub = new Map();
+      allItems.forEach(function (item) {
+        const subKey = resolveItemSubGroup(item);
+        if (!groupedBySub.has(subKey)) groupedBySub.set(subKey, []);
+        groupedBySub.get(subKey).push(item);
+      });
+
+      const lines = [];
+      if (isMd) {
+        lines.push('# Panorama Completo de Validação — QG do Papai (' + currentVersionLabel + ')');
+        lines.push('');
+        lines.push('- **Versão atual:** ' + currentVersionLabel);
+        lines.push('- **Gerado em:** ' + new Date().toLocaleString('pt-BR'));
+        lines.push('- **Status do Firestore:** ' + syncTitle + (syncDetail ? ' — ' + syncDetail : ''));
+        lines.push(
+          '- **Resumo:** ' +
+            allItems.length +
+            ' itens | ' +
+            okItems.length +
+            ' Funcionando | ' +
+            errItems.length +
+            ' Com Problema | ' +
+            pendingItems.length +
+            ' Pendentes (não marcados)'
+        );
+      } else {
+        lines.push('PANORAMA COMPLETO DE VALIDAÇÃO — QG DO PAPAI (' + currentVersionLabel + ')');
+        lines.push('Versão atual: ' + currentVersionLabel);
+        lines.push('Gerado em: ' + new Date().toLocaleString('pt-BR'));
+        lines.push('Status do Firestore: ' + syncTitle + (syncDetail ? ' — ' + syncDetail : ''));
+        lines.push(
+          'Resumo: ' +
+            allItems.length +
+            ' itens | ' +
+            okItems.length +
+            ' Funcionando | ' +
+            errItems.length +
+            ' Com Problema | ' +
+            pendingItems.length +
+            ' Pendentes (não marcados)'
+        );
+      }
+
+      const versionStructure = getValidationVersionStructure();
+      lines.push('');
+      lines.push(isMd ? '## Checklist por Versão e Módulo' : '=== CHECKLIST POR VERSÃO E MÓDULO ===');
+
+      versionStructure.forEach(function (ver) {
+        const verItems = ver.subGroups.reduce(function (acc, sg) {
+          return acc.concat(groupedBySub.get(sg.key) || []);
+        }, []);
+        const verOk = verItems.filter(function (i) { return i.status === 'ok'; }).length;
+
+        lines.push('');
+        if (isMd) {
+          lines.push('### ' + ver.title + ' (' + verOk + '/' + verItems.length + ')');
+          if (ver.note) lines.push('> ' + ver.note);
+        } else {
+          lines.push('--- ' + ver.title + ' (' + verOk + '/' + verItems.length + ') ---');
+          if (ver.note) lines.push('Nota: ' + ver.note);
+        }
+
+        ver.subGroups.forEach(function (sg) {
+          const groupItems = groupedBySub.get(sg.key) || [];
+          const groupOk = groupItems.filter(function (i) { return i.status === 'ok'; }).length;
+
+          lines.push('');
+          lines.push(
+            isMd
+              ? '#### ' + sg.title + ' (' + groupOk + '/' + groupItems.length + ')'
+              : '* ' + sg.title + ' (' + groupOk + '/' + groupItems.length + ')'
+          );
+          if (sg.note) {
+            lines.push(isMd ? '> ' + sg.note : '  Nota: ' + sg.note);
+          }
+
+          groupItems.forEach(function (item) {
+            const stateTag =
+              item.status === 'ok'
+                ? '[x] MARCADO: Funcionando'
+                : item.status === 'error'
+                ? '[!] MARCADO: Com Problema'
+                : '[ ] NÃO MARCADO (Pendente)';
+            const noteText = normalizeInlineText(item.note);
+            const descText = normalizeInlineText(item.description);
+
+            if (isMd) {
+              lines.push('- ' + stateTag + ' — **' + item.title + '**');
+              if (descText) lines.push('  - Descrição: ' + descText);
+              if (noteText) lines.push('  - Observação: ' + noteText);
+            } else {
+              lines.push('  - ' + stateTag + ' — ' + item.title);
+              if (descText) lines.push('    Descrição: ' + descText);
+              if (noteText) lines.push('    Observação: ' + noteText);
+            }
+          });
+        });
+      });
+
+      // Auditoria do Programador (AI Studio)
+      const auditBody = document.getElementById('qa-programmer-audit-body');
+      if (auditBody) {
+        lines.push('');
+        lines.push(
+          isMd
+            ? '## Auditoria do Programador (AI Studio)'
+            : '=== AUDITORIA DO PROGRAMADOR (AI STUDIO) ==='
+        );
+        const auditSub = document.querySelector('#qa-programmer-audit-toggle .qa-version-header__sub');
+        if (auditSub) {
+          lines.push(normalizeInlineText(auditSub.textContent));
+        }
+        const auditCards = auditBody.querySelectorAll('.qa-audit-card');
+        auditCards.forEach(function (card) {
+          const cardTitle = card.querySelector('.qa-audit-card__title');
+          lines.push('');
+          if (cardTitle) {
+            lines.push(
+              isMd
+                ? '### ' + normalizeInlineText(cardTitle.textContent)
+                : normalizeInlineText(cardTitle.textContent)
+            );
+          }
+          card.querySelectorAll('.qa-audit-list li').forEach(function (li) {
+            lines.push('- ' + normalizeInlineText(li.textContent));
+          });
+        });
+      }
+
+      // Ideias para o futuro / para não esquecer
+      const ideasBody = document.getElementById('qa-future-ideas-body');
+      if (ideasBody) {
+        lines.push('');
+        lines.push(
+          isMd
+            ? '## Ideias para o futuro / para não esquecer'
+            : '=== IDEIAS PARA O FUTURO / PARA NÃO ESQUECER ==='
+        );
+        const ideasParagraphs = ideasBody.querySelectorAll('.qa-ideas-box p, .qa-ideas-list li');
+        if (ideasParagraphs.length > 0) {
+          ideasParagraphs.forEach(function (el) {
+            lines.push('- ' + normalizeInlineText(el.textContent));
+          });
+        } else {
+          lines.push('- ' + normalizeInlineText(ideasBody.textContent));
+        }
+      }
+
+      return lines.join('\n');
+    }
+
+    function triggerTextFileDownload(filename, content, mimeType) {
+      const blob = new Blob([content], { type: (mimeType || 'text/plain') + ';charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }
 
     function updateSummaryAndPreview(items) {
@@ -5478,104 +5778,7 @@
       if (!accordionContainer) return;
 
       // Versão mais recente sempre no topo (dev 3.x primeiro, Versão 2.0 abaixo e Versão 1.0 congelada no final)
-      const versionStructure = [
-        {
-          key: 'dev_3_0',
-          title: currentVersionLabel + ' — Conexão Firestore, Login 123 & Base dev 3.x',
-          subtitle: 'Entrega atual no topo · Transporte long-polling, sonda direta no servidor e diagnóstico exato do Firestore',
-          note: 'Atualização dev 3.6: corrigida a inicialização do Firestore com experimentalAutoDetectLongPolling, leitura direta do servidor (getDocsFromServer) e diagnóstico REST automático para exibir exatamente falhas de serviço (403), regras (firestore.rules) ou banco inexistente — preservando integralmente 3.1, 3.2, 3.3, 3.4 e 3.5.',
-          subGroups: [
-            {
-              key: 'dev3_6_firestore_connection',
-              title: 'Módulo 3.6 — Conexão Real, Transporte & Diagnóstico do Firestore',
-              subtitle: 'SDK long-polling automático, sonda direta no servidor e mensagem de erro exata',
-              note: '',
-            },
-            {
-              key: 'dev3_5_login_firestore_fix',
-              title: 'Módulo 3.5 — Login (123) Destravado & Verificação Rápida do Firestore',
-              subtitle: 'Fallback seguro de login, timeout curto no probe de banco e resposta real ok/online',
-              note: '',
-            },
-            {
-              key: 'dev3_4_firestore_real',
-              title: 'Módulo 3.4 — Firestore Real, Indicador Chat Admin & Sessão/Mídia do Chat',
-              subtitle: 'Persistência confirmatória sem falso sucesso, Chat Online/Offline, sala Família e upload real',
-              note: '',
-            },
-            {
-              key: 'dev3_versao_auditoria',
-              title: 'Módulo 3.3 — Indicador Global (dev 3.6) & Auditoria do Programador',
-              subtitle: 'Numeração sequencial sempre com último subnúmero e diagnóstico técnico do código',
-              note: '',
-            },
-            {
-              key: 'dev3_firestore_chat',
-              title: 'Módulo 3.2 — Firestore, Câmera/Áudio do Chat & Logs de Validação',
-              subtitle: 'Persistência no Firebase, câmera e áudio no chat isolado e exportação de log',
-              note: '',
-            },
-            {
-              key: 'dev3_deploy_ftp',
-              title: 'Módulo 3.1 — Deploy FTP Estável & Estrutura em dev.qgdopapai.com.br',
-              subtitle: 'Envio completo sem ECONNRESET/425, carregamento de páginas/pastas e caminhos relativos',
-              note: '',
-            },
-          ],
-        },
-        {
-          key: 'versao_2_0',
-          title: 'Versão 2.0 — Hub Modular, Usuário Único & Módulos (versao_v2.1)',
-          subtitle: 'Entrega anterior preservada · Numeração sequencial dentro da Versão 2.0',
-          note: 'Atualização versao_v2.1: Google Meet padronizado em 1º lugar (Chat em 2º) com expansão em cascata, Jogos movido para Módulos do QG com aviso explicativo amigável, limpeza do Lobby, painel de administração por módulo (Estágio, Ativação e Validação) e Versão 1.0 congelada.',
-          subGroups: [
-            {
-              key: 'v2_layout_estrutura',
-              title: 'Módulo 1.2 — Layout, Meet Compacto, Ordem dos Botões & Lobby Limpo',
-              subtitle: 'Google Meet 1º + Chat 2º uniformes, expansão em cascata, Jogos em Módulos e limpeza do Lobby',
-              note: '',
-            },
-            {
-              key: 'v2_usuarios_permissoes',
-              title: 'Módulo 2.1 — Usuários, Patentes, Exceções & Permissões',
-              subtitle: 'Firestore qgdopapai-com-br, Patentes com 2 modos de salvar, Aprovações no topo e Modo Desenvolvedor',
-              note: '',
-            },
-            {
-              key: 'v2_modulos_qg',
-              title: 'Módulo 4.1 — Módulos do QG (Jogos, Financeiro, Escolares, Tarefas e Rotinas)',
-              subtitle: 'Controle de estágio, ativação para usuários e link direto de validação por módulo',
-              note: '',
-            },
-          ],
-        },
-        {
-          key: 'versao_1_0',
-          title: 'Versão 1.0 — Base Original (Módulos 1.0, 2.0 e 3.0)',
-          subtitle: 'Módulos anteriores preservados integralmente dentro da Versão 1.0',
-          note: '',
-          subGroups: [
-            {
-              key: 'modulo_1',
-              title: 'Módulo 1.0 — Layout, Design & Identidade Visual',
-              subtitle: 'Logotipos oficiais, Google Meet, atalhos, rodapés e Mobile-First',
-              note: '',
-            },
-            {
-              key: 'modulo_2',
-              title: 'Módulo 2.0 — Usuários, Patentes & Permissões (2.4)',
-              subtitle: 'Meet direto no Lobby/Admin, Editar Perfil organizado, Salas de Chat Ativas + 3 salas fixas, Brawl Stars e permissões',
-              note: 'Atualização 2.4 (sobre 2.0 + 2.1 + 2.2 + 2.3): controle direto do Meet no Lobby/Admin do Papai (link, ligado verde/desligado cinza e entrar), Meet oculto nos usuários quando desligado, card limpo com Editar Perfil/Foto em camada organizada e Salas de Chat Ativas + 3 salas fixas (Família, Miguel/Papai, Sophia/Papai).',
-            },
-            {
-              key: 'modulo_3',
-              title: 'Módulo 3.0 — Chat Isolado, Firebase & Deploy FTP',
-              subtitle: 'Deploy FTP automático, chat isolado, Firebase em tempo real e Galeria',
-              note: 'Histórico v1.4: GitHub Pages ficou pendente/deixado para depois; deploy automático via FTP configurado para o domínio oficial (qgdopapai.com.br) na branch main.',
-            },
-          ],
-        },
-      ];
+      const versionStructure = getValidationVersionStructure();
 
       const groupedBySub = new Map();
       itemsCache.forEach(function (item) {
@@ -5856,6 +6059,26 @@
           showToast(msg, 'error');
           renderAccordions(await service.getValidationLogs());
         }
+      });
+    }
+
+    if (downloadFullTxtBtn) {
+      downloadFullTxtBtn.addEventListener('click', async function () {
+        const logs = await service.getValidationLogs();
+        const content = buildCompleteValidationPanorama(logs, 'txt');
+        const filename = 'panorama_' + currentVersionFileTag + '.txt';
+        triggerTextFileDownload(filename, content, 'text/plain');
+        showToast('Panorama completo (' + filename + ') baixado.', 'success');
+      });
+    }
+
+    if (downloadMdBtn) {
+      downloadMdBtn.addEventListener('click', async function () {
+        const logs = await service.getValidationLogs();
+        const content = buildCompleteValidationPanorama(logs, 'md');
+        const filename = 'panorama_' + currentVersionFileTag + '.md';
+        triggerTextFileDownload(filename, content, 'text/markdown');
+        showToast('Panorama completo (' + filename + ') baixado.', 'success');
       });
     }
 
