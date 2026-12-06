@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Validação dev 3.5 — QG do Papai</title>
+    <title>Validação dev 3.6 — QG do Papai</title>
     <meta
       name="description"
       content="Checklist modular em sanfonas independentes por área funcional, auditoria técnica do programador e gerador de log de correções do QG do Papai."
@@ -15,10 +15,10 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.5" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.5"></script>
-    <script src="core/js/firebase-service.js?v=dev3.5" defer></script>
-    <script src="core/js/app.js?v=dev3.5" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev3.6" />
+    <script type="module" src="core/js/firebase-config.js?v=dev3.6"></script>
+    <script src="core/js/firebase-service.js?v=dev3.6" defer></script>
+    <script src="core/js/app.js?v=dev3.6" defer></script>
   </head>
   <body data-page="validation">
     <main class="page-shell">
@@ -30,7 +30,7 @@
           </svg>
           Voltar para o QG (Index)
         </a>
-        <h1 class="inner-topbar__title">Validação · dev 3.5</h1>
+        <h1 class="inner-topbar__title">Validação · dev 3.6</h1>
         <img
           src="assets/imagens/logo-vertical.png"
           alt="QG do Papai"
@@ -74,7 +74,7 @@
         </button>
       </section>
 
-      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.5 no topo, Versão 2.0 e Versão 1.0 congelada) -->
+      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.6 no topo, Versão 2.0 e Versão 1.0 congelada) -->
       <section
         id="qa-accordion-container"
         class="qa-accordion-stack"
@@ -127,7 +127,7 @@
             <div>
               <h2 class="qa-version-header__title">Auditoria do Programador (AI Studio)</h2>
               <p class="qa-version-header__sub">
-                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 04/12/2026 (dev 3.5)
+                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 06/12/2026 (dev 3.6)
               </p>
             </div>
             <div class="qa-version-header__right">
@@ -159,9 +159,17 @@
               <!-- 1. Implementado e funcionando -->
               <section class="qa-audit-card qa-audit-card--ok" aria-labelledby="audit-ok-title">
                 <h3 id="audit-ok-title" class="qa-audit-card__title">
-                  1. O que já está implementado e funcionando no código (dev 3.5)
+                  1. O que já está implementado e funcionando no código (dev 3.6)
                 </h3>
                 <ul class="qa-audit-list">
+                  <li>
+                    <strong>Transporte <code>long-polling</code> e sonda direta no servidor Firestore (dev 3.6):</strong>
+                    <code>core/js/firebase-config.js</code> inicializa com
+                    <code>initializeFirestore(..., { experimentalAutoDetectLongPolling: true })</code>,
+                    expõe <code>getFromServer()</code> e executa <code>probeServer()</code> com diagnóstico
+                    REST automático para distinguir imediatamente entre <code>403 service-access-denied</code>,
+                    <code>permission-denied</code>, <code>database-not-found</code> e erro de rede.
+                  </li>
                   <li>
                     <strong>Login resiliente com senha <code>123</code> e fallback local imediato (dev 3.5):</strong>
                     <code>findUsersByPassword</code>, <code>findUserByBrawlPassword</code> e
@@ -284,21 +292,21 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <a href="validacao.html" class="version-link tactile">dev 3.5</a>
+        <a href="validacao.html" class="version-link tactile">dev 3.6</a>
       </footer>
     </main>
 
-    <!-- Botão Flutuante Global "dev 3.5" -->
+    <!-- Botão Flutuante Global "dev 3.6" -->
     <a
       href="validacao.html"
       class="floating-version-btn tactile"
-      aria-label="Abrir checklist de validação dev 3.5"
+      aria-label="Abrir checklist de validação dev 3.6"
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M9 11l3 3L22 4" />
         <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
       </svg>
-      <span>dev 3.5</span>
+      <span>dev 3.6</span>
     </a>
 
     <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>

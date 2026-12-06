@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.5)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
@@ -26,7 +26,7 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const LATEST_DEV_SUBVERSION = '3.5';
+  const LATEST_DEV_SUBVERSION = '3.6';
   const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
@@ -518,7 +518,7 @@
     {
       id: 'alerta_boas_vindas',
       fromUser: 'Sistema QG',
-      message: 'Versão dev 3.5 ativa! Login de membro (123) destravado com fallback seguro e verificação rápida do Firestore na validação.',
+      message: 'Versão dev 3.6 ativa! Conexão Firestore com long-polling automático, sonda direta no servidor e diagnóstico exato de erros na validação.',
       type: 'info',
       read: false,
       createdAt: new Date().toISOString(),
@@ -1085,6 +1085,30 @@
       note: '',
     },
 
+    // --- dev 3.6 — Conexão Real, Transporte e Diagnóstico do Firestore ---
+    {
+      id: 'dev3_6_firestore_probe_server',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_firestore_connection',
+      subversion: '3.6',
+      title: '[dev 3.6] Inicialização Firestore com long-polling automático e diagnóstico real do servidor',
+      description: 'Verifica conexão real com getDocsFromServer + diagnóstico REST, exibindo verde quando operacional ou o motivo exato (403 serviço/regras, banco ausente ou rede).',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_6_firestore_persistence_sync',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_firestore_connection',
+      subversion: '3.6',
+      title: '[dev 3.6] Persistência e gravação reais nas coleções (logs_validacao, usuários, config e chat)',
+      description: 'Garante gravação confirmada no Firestore sem falso sucesso local e sincronização imediata quando o banco está liberado.',
+      status: 'pending',
+      note: '',
+    },
+
     // --- dev 3.5 — Destravamento do Login (123) & Verificação Rápida do Firestore ---
     {
       id: 'dev3_5_login_123_fallback',
@@ -1438,14 +1462,19 @@
     if (typeof global.addEventListener !== 'function') {
       return Promise.resolve(null);
     }
-    const waitMs = typeof timeoutMs === 'number' ? timeoutMs : 2500;
+    const waitMs = typeof timeoutMs === 'number' ? timeoutMs : 4500;
     return new Promise(function (resolve) {
       let settled = false;
+      const configScript =
+        typeof document !== 'undefined'
+          ? document.querySelector('script[src*="firebase-config.js"]')
+          : null;
       function finish(val) {
         if (settled) return;
         settled = true;
         global.removeEventListener('qg:firebase-ready', onReady);
         global.removeEventListener('qg:firebase-error', onErr);
+        if (configScript) configScript.removeEventListener('error', onScriptErr);
         resolve(val || getFirestoreBridge());
       }
       function onReady() {
@@ -1454,8 +1483,17 @@
       function onErr() {
         finish(null);
       }
+      function onScriptErr() {
+        if (!global.QGFirestoreBridgeError) {
+          const loadErr = new Error('Falha ao carregar o módulo Firebase (core/js/firebase-config.js).');
+          loadErr.code = 'sdk-load-failed';
+          global.QGFirestoreBridgeError = loadErr;
+        }
+        finish(null);
+      }
       global.addEventListener('qg:firebase-ready', onReady);
       global.addEventListener('qg:firebase-error', onErr);
+      if (configScript) configScript.addEventListener('error', onScriptErr);
       setTimeout(function () {
         finish(getFirestoreBridge());
       }, waitMs);
@@ -1466,13 +1504,26 @@
     if (!err) return 'Erro desconhecido no Firestore.';
     const code = String(err.code || '').toLowerCase();
     const msg = String(err.message || err || '');
-    if (code.indexOf('permission-denied') !== -1 || msg.toLowerCase().indexOf('missing or insufficient permissions') !== -1) {
+    const lower = msg.toLowerCase();
+    if (code === 'service-access-denied' || lower.indexOf('permission denied on the service') !== -1) {
+      return msg || 'Serviço Cloud Firestore (firestore.googleapis.com) sem acesso no projeto qgdopapai-com-br.';
+    }
+    if (code === 'database-not-found' || code.indexOf('not-found') !== -1 || lower.indexOf('does not exist') !== -1) {
+      return msg || "Banco de dados Cloud Firestore '(default)' não foi criado no projeto qgdopapai-com-br.";
+    }
+    if (code === 'invalid-api-key' || code === 'sdk-transport-timeout') {
+      return msg;
+    }
+    if (code.indexOf('permission-denied') !== -1 || lower.indexOf('missing or insufficient permissions') !== -1) {
       return 'Permissão negada pelo Firestore (verifique e publique o firestore.rules no Console do Firebase).';
+    }
+    if (code.indexOf('failed-precondition') !== -1) {
+      return 'Pré-condição do Firestore não atendida: ' + msg;
     }
     if (code === 'timeout' || code.indexOf('deadline-exceeded') !== -1) {
       return msg || 'Tempo limite excedido ao consultar o Firestore.';
     }
-    if (code.indexOf('unavailable') !== -1 || code.indexOf('network') !== -1 || msg.toLowerCase().indexOf('offline') !== -1) {
+    if (code.indexOf('unavailable') !== -1 || code.indexOf('network') !== -1 || lower.indexOf('offline') !== -1) {
       return 'Sem comunicação com o servidor do Firebase Firestore (offline ou bloqueio de rede).';
     }
     if (code === 'firebase-unavailable' || code === 'sdk-load-failed') {
@@ -1517,7 +1568,7 @@
   }
 
   async function syncDocToFirestoreStrict(collectionName, docId, data) {
-    const db = await ensureFirestoreBridgeReady(2500);
+    const db = await ensureFirestoreBridgeReady(4500);
     if (!db) {
       const noDbErr = new Error('Firebase Firestore não está ativo ou não carregou nesta página.');
       noDbErr.code = 'firebase-unavailable';
@@ -1543,7 +1594,7 @@
   }
 
   async function deleteDocFromFirestoreStrict(collectionName, docId) {
-    const db = await ensureFirestoreBridgeReady(2500);
+    const db = await ensureFirestoreBridgeReady(4500);
     if (!db) {
       const noDbErr = new Error('Firebase Firestore não está ativo ou não carregou nesta página.');
       noDbErr.code = 'firebase-unavailable';
@@ -1885,7 +1936,10 @@
   ensureSeedData();
 
   if (typeof global.addEventListener === 'function') {
-    global.addEventListener('qg:firebase-ready', bindHubFirestoreSnapshots);
+    global.addEventListener('qg:firebase-ready', function () {
+      QGDataService.mode = 'firestore+localStorage';
+      bindHubFirestoreSnapshots();
+    });
     global.addEventListener('storage', function (event) {
       if (event.key === STORAGE_KEYS.CONFIG) {
         notify(FIRESTORE_COLLECTIONS.CONFIG, safeRead(STORAGE_KEYS.CONFIG, DEFAULT_CONFIG));
@@ -1935,7 +1989,7 @@
     },
     async checkFirestoreHealth(collectionName) {
       const targetCol = collectionName || FIRESTORE_COLLECTIONS.USERS;
-      const db = await ensureFirestoreBridgeReady(2500);
+      const db = await ensureFirestoreBridgeReady(4500);
       if (!db) {
         const reason = global.QGFirestoreBridgeError
           ? formatFirestoreError(global.QGFirestoreBridgeError)
@@ -1951,8 +2005,26 @@
         return clone(lastFirestoreHealth);
       }
       try {
+        if (typeof db.probeServer === 'function') {
+          const probeRes = await db.probeServer(targetCol, 3500);
+          lastFirestoreHealth = Object.assign({}, probeRes, {
+            ok: Boolean(probeRes && probeRes.ok),
+            online: Boolean(probeRes && (probeRes.online || probeRes.ok)),
+            detail: (probeRes && probeRes.detail) || '',
+            reason: (probeRes && probeRes.reason) || (probeRes && !probeRes.ok ? probeRes.detail : '') || '',
+            errorCode: (probeRes && probeRes.errorCode) || '',
+            checkedAt: (probeRes && probeRes.checkedAt) || new Date().toISOString(),
+          });
+          if (lastFirestoreHealth.ok) {
+            QGDataService.mode = 'firestore+localStorage';
+            bindHubFirestoreSnapshots();
+          }
+          return clone(lastFirestoreHealth);
+        }
+
+        const colRef = db.collection(targetCol).limit(1);
         await withFirestoreTimeout(
-          db.collection(targetCol).limit(1).get(),
+          typeof colRef.getFromServer === 'function' ? colRef.getFromServer() : colRef.get(),
           3500,
           'Tempo esgotado (3,5s) ao testar leitura em ' + targetCol + ' no Firestore.'
         );

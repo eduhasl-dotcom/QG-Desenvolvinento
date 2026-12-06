@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// QG do Papai — Regras Iniciais do Cloud Firestore (dev 3.5)
+// QG do Papai — Regras Iniciais do Cloud Firestore (dev 3.6)
 //
 // Estágio atual: o aplicativo usa perfis e senhas próprios no Hub (sem Firebase Auth ainda).
 // As regras abaixo liberam leitura e escrita estruturadas para todas as coleções do Hub e do Chat

@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Controladores de Interface do Hub Central (dev 3.5 · Vanilla JS)
+ * QG do Papai — Controladores de Interface do Hub Central (dev 3.6 · Vanilla JS)
  *
  * Toda persistência do Hub passa por window.QGDataService (core/js/firebase-service.js),
  * enquanto o módulo de chat isolado usa ./modulos/chat/ e window.QGChatRepository.
@@ -5223,6 +5223,15 @@
           probeValidationFirestore(false);
         }
       });
+      global.addEventListener('qg:firebase-error', function (ev) {
+        const err = ev && ev.detail ? ev.detail.error : null;
+        const msg =
+          (service.formatFirestoreError && service.formatFirestoreError(err)) ||
+          (err && err.message) ||
+          'Erro ao inicializar Firebase Firestore.';
+        lastProbeOnline = false;
+        setQaSyncStatus('offline', 'Firestore indisponível — apenas cache local', msg);
+      });
     }
 
     if (btnRecheckQaDb) {
@@ -5234,7 +5243,7 @@
     const currentVersionLabel =
       (service.getLatestVersionLabel && service.getLatestVersionLabel()) ||
       service.buildVersion ||
-      'dev 3.5';
+      'dev 3.6';
     const currentVersionSlug = currentVersionLabel.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.-]/g, '');
     const currentVersionFileTag = currentVersionLabel.toLowerCase().replace(/\s+/g, '_');
 
@@ -5264,6 +5273,7 @@
       ? new Set([focusVerParam || 'versao_2_0', focusSubParam])
       : new Set([
           'dev_3_0',
+          'dev3_6_firestore_connection',
           'dev3_5_login_firestore_fix',
           'dev3_4_firestore_real',
           'dev3_versao_auditoria',
@@ -5471,10 +5481,16 @@
       const versionStructure = [
         {
           key: 'dev_3_0',
-          title: currentVersionLabel + ' — Login 123 Destravado, Firestore Rápido & Base dev 3.x',
-          subtitle: 'Entrega atual no topo · Destravamento do login (123) com fallback seguro e verificação do Firestore sem travar',
-          note: 'Atualização dev 3.5: restaurado login imediato com senha 123 e fallback local/padrão em caso de lentidão ou bloqueio do Firestore, corrigido o check health (ok/online) e timeout curto (3,5s) na validacao.html e Admin, e protegido o cache local para nunca apagar o usuário Papai (preservando 3.1, 3.2, 3.3 e 3.4).',
+          title: currentVersionLabel + ' — Conexão Firestore, Login 123 & Base dev 3.x',
+          subtitle: 'Entrega atual no topo · Transporte long-polling, sonda direta no servidor e diagnóstico exato do Firestore',
+          note: 'Atualização dev 3.6: corrigida a inicialização do Firestore com experimentalAutoDetectLongPolling, leitura direta do servidor (getDocsFromServer) e diagnóstico REST automático para exibir exatamente falhas de serviço (403), regras (firestore.rules) ou banco inexistente — preservando integralmente 3.1, 3.2, 3.3, 3.4 e 3.5.',
           subGroups: [
+            {
+              key: 'dev3_6_firestore_connection',
+              title: 'Módulo 3.6 — Conexão Real, Transporte & Diagnóstico do Firestore',
+              subtitle: 'SDK long-polling automático, sonda direta no servidor e mensagem de erro exata',
+              note: '',
+            },
             {
               key: 'dev3_5_login_firestore_fix',
               title: 'Módulo 3.5 — Login (123) Destravado & Verificação Rápida do Firestore',
@@ -5489,7 +5505,7 @@
             },
             {
               key: 'dev3_versao_auditoria',
-              title: 'Módulo 3.3 — Indicador Global (dev 3.5) & Auditoria do Programador',
+              title: 'Módulo 3.3 — Indicador Global (dev 3.6) & Auditoria do Programador',
               subtitle: 'Numeração sequencial sempre com último subnúmero e diagnóstico técnico do código',
               note: '',
             },

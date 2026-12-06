@@ -235,13 +235,23 @@
     if (!err) return 'Falha ao conectar ao Firestore.';
     const code = String(err.code || '').toLowerCase();
     const msg = String(err.message || err || '');
-    if (code.indexOf('permission-denied') !== -1 || msg.toLowerCase().indexOf('missing or insufficient permissions') !== -1) {
+    const lower = msg.toLowerCase();
+    if (code === 'service-access-denied' || lower.indexOf('permission denied on the service') !== -1) {
+      return msg || 'Serviço Cloud Firestore (firestore.googleapis.com) sem acesso no projeto qgdopapai-com-br.';
+    }
+    if (code === 'database-not-found' || code.indexOf('not-found') !== -1 || lower.indexOf('does not exist') !== -1) {
+      return msg || "Banco de dados Cloud Firestore '(default)' não foi criado no projeto qgdopapai-com-br.";
+    }
+    if (code === 'invalid-api-key' || code === 'sdk-transport-timeout') {
+      return msg;
+    }
+    if (code.indexOf('permission-denied') !== -1 || lower.indexOf('missing or insufficient permissions') !== -1) {
       return 'Permissão negada no Firestore (publique o firestore.rules).';
     }
     if (code === 'timeout' || code.indexOf('deadline-exceeded') !== -1) {
       return msg || 'Tempo limite excedido ao consultar o Firestore.';
     }
-    if (code.indexOf('unavailable') !== -1 || code.indexOf('network') !== -1 || msg.toLowerCase().indexOf('offline') !== -1) {
+    if (code.indexOf('unavailable') !== -1 || code.indexOf('network') !== -1 || lower.indexOf('offline') !== -1) {
       return 'Sem conexão com o servidor do Firestore.';
     }
     if (code === 'firebase-unavailable' || code === 'sdk-load-failed') {
@@ -283,7 +293,7 @@
     if (typeof global.addEventListener !== 'function') {
       return Promise.resolve(null);
     }
-    const waitMs = typeof timeoutMs === 'number' ? timeoutMs : 2500;
+    const waitMs = typeof timeoutMs === 'number' ? timeoutMs : 4500;
     return new Promise(function (resolve) {
       let settled = false;
       function finish(val) {
@@ -338,7 +348,7 @@
   }
 
   async function strictFirestoreWrite(fn, label) {
-    const bridge = await ensureBridgeReady(2500);
+    const bridge = await ensureBridgeReady(4500);
     if (!bridge) {
       const noDb = new Error('Firestore não inicializado nesta página.');
       noDb.code = 'firebase-unavailable';
@@ -565,7 +575,7 @@
 
     async checkFirestoreConnection() {
       const cols = getCollectionNames();
-      const db = initFirestoreIfReady() || (await ensureBridgeReady(2500));
+      const db = initFirestoreIfReady() || (await ensureBridgeReady(4500));
       if (!db) {
         const reason = global.QGFirestoreBridgeError
           ? formatChatFirestoreError(global.QGFirestoreBridgeError)
@@ -574,8 +584,22 @@
       }
       try {
         initFirestoreIfReady();
+        if (typeof db.probeServer === 'function') {
+          const probeRes = await db.probeServer(cols.rooms, 3500);
+          if (probeRes && (probeRes.ok || probeRes.online)) {
+            return updateConnectionState(true, 'online', 'Chat Online', probeRes.detail || 'Conectado ao Firestore');
+          }
+          return updateConnectionState(
+            false,
+            'offline',
+            'Chat Offline',
+            (probeRes && (probeRes.detail || probeRes.reason)) || 'Falha ao conectar ao Firestore.'
+          );
+        }
+
+        const roomQuery = db.collection(cols.rooms).limit(1);
         await withChatTimeout(
-          db.collection(cols.rooms).limit(1).get(),
+          typeof roomQuery.getFromServer === 'function' ? roomQuery.getFromServer() : roomQuery.get(),
           3500,
           'Tempo esgotado (3,5s) ao consultar chat_salas no Firestore.'
         );
