@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6.2)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6.3)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
@@ -12,6 +12,9 @@
   const STORAGE_KEYS = {
     CONFIG: 'qgdopapai_v2_config',
     USERS: 'qgdopapai_v2_usuarios',
+    HUB_USERS: 'qgdopapai_v2_hub_usuarios',
+    HUB_FRIENDSHIPS: 'qgdopapai_v2_hub_amizades',
+    HUB_NOTIFICATIONS: 'qgdopapai_v2_hub_notificacoes',
     DEFAULT_GALLERY: 'qgdopapai_v2_galeria_padrao',
     ALERTS: 'qgdopapai_v2_alertas',
     PRESENCE: 'qgdopapai_v2_presenca',
@@ -26,7 +29,7 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const LATEST_DEV_SUBVERSION = '3.6.2';
+  const LATEST_DEV_SUBVERSION = '3.6.3';
   const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
@@ -35,6 +38,9 @@
   const FIRESTORE_COLLECTIONS = {
     CONFIG: 'qg_config',
     USERS: 'usuarios',
+    HUB_USERS: 'hub_usuarios',
+    HUB_FRIENDSHIPS: 'hub_amizades',
+    HUB_NOTIFICATIONS: 'hub_notificacoes',
     RANKS: 'patentes',
     DEFAULT_GALLERY: 'galeria_padrao',
     ALERTS: 'alertas_qg',
@@ -412,6 +418,244 @@
       createdAt: '2026-01-01T10:00:00.000Z',
     },
   ];
+
+  // =========================================================================
+  // Base Mínima de Perfis e Permissões do Hub (Etapa 1 — dev 3.6.3)
+  // =========================================================================
+  const HUB_USER_TYPES = ['master', 'filho', 'familia', 'brawl', 'comum'];
+
+  function inferHubUserType(user) {
+    if (user && HUB_USER_TYPES.indexOf(user.tipoUsuario) !== -1) {
+      return user.tipoUsuario;
+    }
+    if (!user) return 'comum';
+    if (user.id === 'papai' || user.profileKind === 'papai' || user.rank === 'General') {
+      return 'master';
+    }
+    if (user.id === 'miguel' || user.id === 'sophia' || user.profileKind === 'miguel' || user.profileKind === 'sophia') {
+      return 'filho';
+    }
+    if (user.signupOrigin === 'brawl_stars' || user.brawlInviterName) {
+      return 'brawl';
+    }
+    if (
+      user.isResponsible ||
+      user.rank === 'Coronel' ||
+      user.rank === 'Tenente' ||
+      user.rank === 'Capitão'
+    ) {
+      return 'familia';
+    }
+    return 'comum';
+  }
+
+  function buildDefaultHubPermissions(tipoUsuario, legacyPerms) {
+    const tipo = HUB_USER_TYPES.indexOf(tipoUsuario) !== -1 ? tipoUsuario : 'comum';
+    const perms = legacyPerms && typeof legacyPerms === 'object' ? legacyPerms : {};
+    if (tipo === 'master') {
+      return {
+        acessoTotalMaster: true,
+        verChats: true,
+        verJogos: true,
+        verAmigos: true,
+        verAtividadeCasa: true,
+        verFinanceiro: true,
+        criarSalaFixa: true,
+        criarSalaTemporaria: true,
+      };
+    }
+    if (tipo === 'filho') {
+      return {
+        acessoTotalMaster: false,
+        verChats: perms.chat !== false,
+        verJogos: perms.jogos !== false,
+        verAmigos: true,
+        verAtividadeCasa: true,
+        verFinanceiro: true,
+        criarSalaFixa: false,
+        criarSalaTemporaria: Boolean(perms.createRooms),
+      };
+    }
+    if (tipo === 'familia') {
+      return {
+        acessoTotalMaster: false,
+        verChats: perms.chat !== false,
+        verJogos: perms.jogos !== false,
+        verAmigos: true,
+        verAtividadeCasa: false,
+        verFinanceiro: false,
+        criarSalaFixa: false,
+        criarSalaTemporaria: Boolean(perms.createRooms),
+      };
+    }
+    if (tipo === 'brawl') {
+      return {
+        acessoTotalMaster: false,
+        verChats: perms.chat !== false,
+        verJogos: perms.jogos !== false,
+        verAmigos: true,
+        verAtividadeCasa: false,
+        verFinanceiro: false,
+        criarSalaFixa: false,
+        criarSalaTemporaria: false,
+      };
+    }
+    return {
+      acessoTotalMaster: false,
+      verChats: perms.chat !== false,
+      verJogos: perms.jogos !== false,
+      verAmigos: true,
+      verAtividadeCasa: false,
+      verFinanceiro: false,
+      criarSalaFixa: false,
+      criarSalaTemporaria: Boolean(perms.createRooms),
+    };
+  }
+
+  const DEFAULT_HUB_USERS = [
+    {
+      id: 'papai',
+      nome: 'Papai',
+      username: 'papai',
+      avatar: '🧔',
+      avatarUrl: '',
+      bio: 'Comandante do QG da Família ❤️',
+      jogosFavoritos: ['Brawl Stars', 'Quem Sou Eu'],
+      pontuacao: 0,
+      online: false,
+      ultimoAcessoMs: 0,
+      tipoUsuario: 'master',
+      permissoes: buildDefaultHubPermissions('master'),
+      createdAt: '2026-01-01T10:00:00.000Z',
+    },
+    {
+      id: 'miguel',
+      nome: 'Miguel',
+      username: 'miguel',
+      avatar: '👦',
+      avatarUrl: '',
+      bio: 'Pronto para jogar e conversar com a família no QG!',
+      jogosFavoritos: ['Brawl Stars', 'Quem Sou Eu'],
+      pontuacao: 0,
+      online: false,
+      ultimoAcessoMs: 0,
+      tipoUsuario: 'filho',
+      permissoes: buildDefaultHubPermissions('filho'),
+      createdAt: '2026-01-01T10:05:00.000Z',
+    },
+    {
+      id: 'sophia',
+      nome: 'Sophia',
+      username: 'sophia',
+      avatar: '👧',
+      avatarUrl: '',
+      bio: 'Adoro jogos, figurinhas e conversar no QG!',
+      jogosFavoritos: ['Brawl Stars', 'Quem Sou Eu'],
+      pontuacao: 0,
+      online: false,
+      ultimoAcessoMs: 0,
+      tipoUsuario: 'filho',
+      permissoes: buildDefaultHubPermissions('filho'),
+      createdAt: '2026-01-01T10:10:00.000Z',
+    },
+  ];
+
+  function normalizeHubUser(raw, existingOptional) {
+    const base = existingOptional && typeof existingOptional === 'object' ? existingOptional : {};
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const combined = Object.assign({}, base, src);
+    const tipo = inferHubUserType(combined);
+    const defaultPerms = buildDefaultHubPermissions(tipo, combined.permissions);
+    const mergedPerms = Object.assign({}, defaultPerms, combined.permissoes || {});
+    if (tipo === 'master') {
+      mergedPerms.acessoTotalMaster = true;
+    }
+
+    const rawAvatarUrl = String(combined.avatarUrl || '').trim();
+    const safeAvatarUrl = rawAvatarUrl.indexOf('data:') === 0 && rawAvatarUrl.length > 256 ? '' : rawAvatarUrl;
+    const defaultEmoji =
+      tipo === 'master'
+        ? '🧔'
+        : combined.id === 'sophia' || combined.sex === 'Feminino'
+        ? '👧'
+        : combined.id === 'miguel' || combined.sex === 'Masculino'
+        ? '👦'
+        : tipo === 'brawl'
+        ? '⭐'
+        : '👤';
+
+    const jogosFav = Array.isArray(combined.jogosFavoritos)
+      ? combined.jogosFavoritos.map(function (g) { return String(g || '').trim(); }).filter(Boolean).slice(0, 8)
+      : ['Brawl Stars'];
+
+    return {
+      id: String(combined.id || generateId('hub')),
+      nome: String(combined.nome || combined.displayName || combined.username || 'Integrante').trim(),
+      username: String(combined.username || combined.id || 'usuario').trim(),
+      avatar: String(combined.avatar || combined.avatarEmoji || defaultEmoji).trim() || defaultEmoji,
+      avatarUrl: safeAvatarUrl,
+      bio: String(combined.bio || '').trim().slice(0, 180),
+      jogosFavoritos: jogosFav.length ? jogosFav : ['Brawl Stars'],
+      pontuacao: Number(combined.pontuacao) || 0,
+      online: Boolean(combined.online),
+      ultimoAcessoMs: Number(combined.ultimoAcessoMs) || 0,
+      tipoUsuario: tipo,
+      permissoes: mergedPerms,
+      createdAt: combined.createdAt || new Date().toISOString(),
+      updatedAt: combined.updatedAt || new Date().toISOString(),
+    };
+  }
+
+  function mergeHubUsersWithDefaults(rawList, legacyUsersOptional) {
+    const byId = new Map();
+    DEFAULT_HUB_USERS.forEach(function (def) {
+      byId.set(def.id, normalizeHubUser(def));
+    });
+    if (Array.isArray(rawList)) {
+      rawList.filter(Boolean).forEach(function (item) {
+        const existing = byId.get(item.id);
+        byId.set(item.id, normalizeHubUser(item, existing));
+      });
+    }
+    if (Array.isArray(legacyUsersOptional)) {
+      legacyUsersOptional.filter(Boolean).forEach(function (legacy) {
+        if (!legacy || !legacy.id || legacy.approvalStatus === 'pending') return;
+        const existing = byId.get(legacy.id) || {};
+        byId.set(
+          legacy.id,
+          normalizeHubUser(
+            {
+              id: legacy.id,
+              nome: legacy.displayName || legacy.username,
+              username: legacy.username,
+              sex: legacy.sex,
+              rank: legacy.rank,
+              profileKind: legacy.profileKind,
+              signupOrigin: legacy.signupOrigin,
+              brawlInviterName: legacy.brawlInviterName,
+              isResponsible: legacy.isResponsible,
+              avatarEmoji: legacy.avatarEmoji,
+              avatarUrl: legacy.avatarUrl,
+              permissions: legacy.permissions,
+              bio: existing.bio,
+              jogosFavoritos: existing.jogosFavoritos,
+              pontuacao: existing.pontuacao,
+              online: existing.online,
+              ultimoAcessoMs: existing.ultimoAcessoMs,
+              tipoUsuario: existing.tipoUsuario,
+              permissoes: existing.permissoes,
+            },
+            existing
+          )
+        );
+      });
+    }
+    return Array.from(byId.values());
+  }
+
+  function getFriendshipDocId(uidA, uidB) {
+    return [String(uidA || '').trim(), String(uidB || '').trim()].sort().join('__');
+  }
 
   const DEFAULT_GALLERY = [];
 
@@ -1094,7 +1338,7 @@
       subversion: 'Etapa 1',
       title: 'Carregar o Lobby/perfil do usuário logado',
       description: 'Carregar o Lobby/perfil do usuário logado (nome, avatar, recado/bio, atalhos conforme permissão).',
-      status: 'pending',
+      status: 'ok',
       note: '',
     },
     {
@@ -1105,7 +1349,7 @@
       subversion: 'Etapa 1',
       title: 'Sininho de notificações abrindo camada/modal na própria tela',
       description: 'Sininho de notificações abrindo camada/modal na própria tela (limite de 10 notificações, destacando lidas e não lidas, com botão "Exibir todas").',
-      status: 'pending',
+      status: 'ok',
       note: '',
     },
     {
@@ -1116,7 +1360,7 @@
       subversion: 'Etapa 1',
       title: 'Convites de amizade, chat e sala de jogo (online com som / offline ao logar)',
       description: 'Exibir popup/camadinha com som discreto se o usuário estiver online no momento, ou exibir como uma das primeiras camadas ao logar caso estivesse offline (permitindo clicar no nome para abrir a camadinha de perfil público antes de aceitar/recusar).',
-      status: 'pending',
+      status: 'ok',
       note: '',
     },
     {
@@ -1127,7 +1371,7 @@
       subversion: 'Etapa 1',
       title: 'Lista de amigos e camadinha de perfil público com exigência de amizade',
       description: 'Lista de amigos e camadinha de perfil público com dados leves do Hub (nome de usuário, jogos que curte, pontuação futura, mensagem/"quem sou eu"), exigindo amizade antes de convidar para sala/jogo.',
-      status: 'pending',
+      status: 'ok',
       note: '',
     },
     {
@@ -1193,6 +1437,41 @@
       subversion: 'Etapa 4',
       title: 'Conectar Quem Sou Eu e jogos prontos, evoluir moderação e escalonamento',
       description: 'Conectar o jogo Quem Sou Eu (e demais jogos já criados) no lugar do aviso de "em construção", evoluir moderação de chat e revisar escalonamento.',
+      status: 'pending',
+      note: '',
+    },
+
+    // --- dev 3.6.3 — Etapa 1: Lobby do Perfil, Sininho, Amizades & Base de Perfis ---
+    {
+      id: 'dev3_6_3_etapa1_lobby_hub',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_3_etapa1',
+      subversion: '3.6.3',
+      title: '[dev 3.6.3] Lobby do Perfil com bio editável, atalhos dinâmicos e base de perfis (hub_usuarios)',
+      description: 'Confere o cabeçalho do Lobby com "Quem sou eu" editável, badge de tipo de perfil (master, filho, familia, brawl, comum) e cartões dinâmicos por permissão (Chats, Jogos, Amigos, Atividade de Casa e Financeiro).',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_6_3_etapa1_sininho_notifs',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_3_etapa1',
+      subversion: '3.6.3',
+      title: '[dev 3.6.3] Sininho de notificações em modal (limite 10, lidas/não lidas e "Exibir todas")',
+      description: 'Confere o sino no topo do Lobby com contador de não lidas, modal na própria tela exibindo até 10 itens recentes, destaque visual e botão "Exibir todas" quando houver mais de 10.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_6_3_etapa1_amizades_convites',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_3_etapa1',
+      subversion: '3.6.3',
+      title: '[dev 3.6.3] Lista de Amigos, Perfil Público em camada e convite online (som) / offline ao logar',
+      description: 'Confere busca e solicitação de amizade (hub_amizades/hub_notificacoes), modal leve de Perfil Público ao clicar em qualquer nome, popup estilo Brawl Stars com som discreto online e camada imediata ao logar offline.',
       status: 'pending',
       note: '',
     },
@@ -1487,6 +1766,9 @@
   function resolveKey(collectionName) {
     if (collectionName === FIRESTORE_COLLECTIONS.CONFIG) return STORAGE_KEYS.CONFIG;
     if (collectionName === FIRESTORE_COLLECTIONS.USERS) return STORAGE_KEYS.USERS;
+    if (collectionName === FIRESTORE_COLLECTIONS.HUB_USERS) return STORAGE_KEYS.HUB_USERS;
+    if (collectionName === FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS) return STORAGE_KEYS.HUB_FRIENDSHIPS;
+    if (collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS) return STORAGE_KEYS.HUB_NOTIFICATIONS;
     if (collectionName === FIRESTORE_COLLECTIONS.RANKS) return STORAGE_KEYS.RANKS;
     if (collectionName === FIRESTORE_COLLECTIONS.DEFAULT_GALLERY) return STORAGE_KEYS.DEFAULT_GALLERY;
     if (collectionName === FIRESTORE_COLLECTIONS.ALERTS) return STORAGE_KEYS.ALERTS;
@@ -1570,6 +1852,20 @@
       if (!hasPapai) {
         safeWrite(STORAGE_KEYS.USERS, mergeUsersWithSystemDefaults(existingUsers));
       }
+    }
+    if (!global.localStorage.getItem(STORAGE_KEYS.USERS)) {
+      safeWrite(STORAGE_KEYS.USERS, DEFAULT_USERS.map(normalizeUser));
+    }
+    const existingHubUsers = safeRead(STORAGE_KEYS.HUB_USERS, null);
+    const seedLegacyUsers = safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS);
+    if (!Array.isArray(existingHubUsers) || existingHubUsers.length === 0) {
+      safeWrite(STORAGE_KEYS.HUB_USERS, mergeHubUsersWithDefaults([], seedLegacyUsers));
+    }
+    if (!global.localStorage.getItem(STORAGE_KEYS.HUB_FRIENDSHIPS)) {
+      safeWrite(STORAGE_KEYS.HUB_FRIENDSHIPS, []);
+    }
+    if (!global.localStorage.getItem(STORAGE_KEYS.HUB_NOTIFICATIONS)) {
+      safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
     }
     if (!global.localStorage.getItem(STORAGE_KEYS.DEFAULT_GALLERY)) {
       safeWrite(STORAGE_KEYS.DEFAULT_GALLERY, DEFAULT_GALLERY);
@@ -1881,6 +2177,17 @@
           });
           if (collectionName === FIRESTORE_COLLECTIONS.USERS && remoteList.length > 0) {
             safeWrite(STORAGE_KEYS.USERS, mergeUsersWithSystemDefaults(remoteList));
+          } else if (collectionName === FIRESTORE_COLLECTIONS.HUB_USERS) {
+            const legacyUsers = safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS);
+            const localHub = safeRead(STORAGE_KEYS.HUB_USERS, []);
+            safeWrite(
+              STORAGE_KEYS.HUB_USERS,
+              mergeHubUsersWithDefaults(remoteList.length ? remoteList : localHub, legacyUsers)
+            );
+          } else if (collectionName === FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS) {
+            safeWrite(STORAGE_KEYS.HUB_FRIENDSHIPS, remoteList);
+          } else if (collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS) {
+            safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, remoteList);
           } else if (collectionName === FIRESTORE_COLLECTIONS.RANKS && remoteList.length > 0) {
             safeWrite(STORAGE_KEYS.RANKS, mergeRanksWithDefaults(remoteList));
           } else if (collectionName === FIRESTORE_COLLECTIONS.VALIDATION_LOGS && remoteList.length > 0) {
@@ -1924,8 +2231,12 @@
     return DEFAULT_VALIDATION_ITEMS.map(function (def) {
       const existing = byId.get(def.id);
       if (!existing) return clone(def);
+      const useDefaultDone =
+        def.status === 'ok' &&
+        (!existing.status || existing.status === 'pending') &&
+        !existing.updatedAt;
       return Object.assign({}, def, {
-        status: existing.status || def.status,
+        status: useDefaultDone ? def.status : existing.status || def.status,
         note: typeof existing.note === 'string' ? existing.note : def.note,
         updatedAt: existing.updatedAt,
       });
@@ -1971,6 +2282,21 @@
         await Promise.all(
           localRanks.map(function (r) {
             return db.collection(FIRESTORE_COLLECTIONS.RANKS).doc(r.id).set(sanitizeForFirestore(r), { merge: true });
+          })
+        );
+      }
+
+      const hubSnap = await withFirestoreTimeout(
+        db.collection(FIRESTORE_COLLECTIONS.HUB_USERS).limit(1).get(),
+        2500,
+        'Timeout ao verificar hub_usuarios.'
+      );
+      if (hubSnap.empty) {
+        const legacyUsers = safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS);
+        const seedHub = mergeHubUsersWithDefaults(safeRead(STORAGE_KEYS.HUB_USERS, []), legacyUsers);
+        await Promise.all(
+          seedHub.map(function (hu) {
+            return db.collection(FIRESTORE_COLLECTIONS.HUB_USERS).doc(hu.id).set(sanitizeForFirestore(hu), { merge: true });
           })
         );
       }
@@ -2115,6 +2441,50 @@
         console.warn('[QGDataService] Snapshot logs_validacao:', err);
       }
     );
+
+    db.collection(FIRESTORE_COLLECTIONS.HUB_USERS).onSnapshot(
+      function (snap) {
+        const remoteList = [];
+        snap.forEach(function (d) {
+          remoteList.push(Object.assign({ id: d.id }, d.data()));
+        });
+        const legacyUsers = safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS);
+        const merged = mergeHubUsersWithDefaults(remoteList, legacyUsers);
+        safeWrite(STORAGE_KEYS.HUB_USERS, merged);
+        notify(FIRESTORE_COLLECTIONS.HUB_USERS, merged);
+      },
+      function (err) {
+        console.warn('[QGDataService] Snapshot hub_usuarios:', err);
+      }
+    );
+
+    db.collection(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS).onSnapshot(
+      function (snap) {
+        const remoteList = [];
+        snap.forEach(function (d) {
+          remoteList.push(Object.assign({ id: d.id }, d.data()));
+        });
+        safeWrite(STORAGE_KEYS.HUB_FRIENDSHIPS, remoteList);
+        notify(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS, remoteList);
+      },
+      function (err) {
+        console.warn('[QGDataService] Snapshot hub_amizades:', err);
+      }
+    );
+
+    db.collection(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS).onSnapshot(
+      function (snap) {
+        const remoteList = [];
+        snap.forEach(function (d) {
+          remoteList.push(Object.assign({ id: d.id }, d.data()));
+        });
+        safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, remoteList);
+        notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, remoteList);
+      },
+      function (err) {
+        console.warn('[QGDataService] Snapshot hub_notificacoes:', err);
+      }
+    );
   }
 
   ensureSeedData();
@@ -2131,6 +2501,15 @@
         notify(FIRESTORE_COLLECTIONS.RANKS, mergeRanksWithDefaults(safeRead(STORAGE_KEYS.RANKS, [])));
       } else if (event.key === STORAGE_KEYS.USERS) {
         notify(FIRESTORE_COLLECTIONS.USERS, safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS).map(normalizeUser));
+      } else if (event.key === STORAGE_KEYS.HUB_USERS) {
+        notify(
+          FIRESTORE_COLLECTIONS.HUB_USERS,
+          mergeHubUsersWithDefaults(safeRead(STORAGE_KEYS.HUB_USERS, []), safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS))
+        );
+      } else if (event.key === STORAGE_KEYS.HUB_FRIENDSHIPS) {
+        notify(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS, safeRead(STORAGE_KEYS.HUB_FRIENDSHIPS, []));
+      } else if (event.key === STORAGE_KEYS.HUB_NOTIFICATIONS) {
+        notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []));
       } else if (event.key === STORAGE_KEYS.DEFAULT_GALLERY) {
         notify(FIRESTORE_COLLECTIONS.DEFAULT_GALLERY, safeRead(STORAGE_KEYS.DEFAULT_GALLERY, DEFAULT_GALLERY));
       } else if (event.key === STORAGE_KEYS.ALERTS) {
@@ -2243,6 +2622,9 @@
       bindHubFirestoreSnapshots();
       if (
         collectionName === FIRESTORE_COLLECTIONS.USERS ||
+        collectionName === FIRESTORE_COLLECTIONS.HUB_USERS ||
+        collectionName === FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS ||
+        collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS ||
         collectionName === FIRESTORE_COLLECTIONS.RANKS ||
         collectionName === FIRESTORE_COLLECTIONS.DEFAULT_GALLERY ||
         collectionName === FIRESTORE_COLLECTIONS.ALERTS ||
@@ -2257,6 +2639,15 @@
       const key = resolveKey(collectionName);
       if (collectionName === FIRESTORE_COLLECTIONS.USERS) {
         return mergeUsersWithSystemDefaults(safeRead(key, DEFAULT_USERS));
+      }
+      if (collectionName === FIRESTORE_COLLECTIONS.HUB_USERS) {
+        return mergeHubUsersWithDefaults(safeRead(key, []), safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS));
+      }
+      if (collectionName === FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS) {
+        return safeRead(key, []);
+      }
+      if (collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS) {
+        return safeRead(key, []);
       }
       if (collectionName === FIRESTORE_COLLECTIONS.RANKS) {
         return mergeRanksWithDefaults(safeRead(key, []));
@@ -2423,6 +2814,7 @@
     async setUserOnline(user) {
       if (!user || !user.id) return [];
       try {
+        const nowMs = Date.now();
         const active = prunePresence(safeRead(STORAGE_KEYS.PRESENCE, [])).filter(function (p) {
           return p.userId !== user.id;
         });
@@ -2433,12 +2825,15 @@
           rank: user.rank || 'Recruta',
           sex: user.sex || 'Masculino',
           avatarUrl: user.avatarUrl || '',
-          lastSeenTs: Date.now(),
+          lastSeenTs: nowMs,
         };
         active.push(entry);
         safeWrite(STORAGE_KEYS.PRESENCE, active);
         notify(FIRESTORE_COLLECTIONS.PRESENCE, active);
         syncDocToFirestore(FIRESTORE_COLLECTIONS.PRESENCE, user.id, entry);
+
+        // Espelha presença online/último acesso também no perfil do Hub (hub_usuarios)
+        this.syncHubUserFromLegacyUser(user, { online: true, ultimoAcessoMs: nowMs }, false);
         return clone(active);
       } catch (err) {
         console.warn('[QGDataService] Aviso ao registrar presença online:', err);
@@ -2454,6 +2849,24 @@
       safeWrite(STORAGE_KEYS.PRESENCE, active);
       notify(FIRESTORE_COLLECTIONS.PRESENCE, active);
       deleteDocFromFirestore(FIRESTORE_COLLECTIONS.PRESENCE, userId);
+
+      try {
+        const hubUsers = mergeHubUsersWithDefaults(
+          safeRead(STORAGE_KEYS.HUB_USERS, []),
+          safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS)
+        );
+        const idx = hubUsers.findIndex(function (hu) { return hu.id === userId; });
+        if (idx !== -1) {
+          hubUsers[idx] = normalizeHubUser(
+            Object.assign({}, hubUsers[idx], { online: false, ultimoAcessoMs: Date.now() })
+          );
+          safeWrite(STORAGE_KEYS.HUB_USERS, hubUsers);
+          notify(FIRESTORE_COLLECTIONS.HUB_USERS, hubUsers);
+          syncDocToFirestore(FIRESTORE_COLLECTIONS.HUB_USERS, userId, hubUsers[idx]);
+        }
+      } catch (err) {
+        console.warn('[QGDataService] Aviso ao atualizar offline em hub_usuarios:', err);
+      }
       return clone(active);
     },
 
@@ -2639,7 +3052,9 @@
           personalPhotos: Array.isArray(userInput.personalPhotos) ? userInput.personalPhotos : [],
         })
       );
-      return this.addItem(FIRESTORE_COLLECTIONS.USERS, payload, { strict: true });
+      const created = await this.addItem(FIRESTORE_COLLECTIONS.USERS, payload, { strict: true });
+      this.syncHubUserFromLegacyUser(created, null, false);
+      return created;
     },
 
     async updateUser(id, partial) {
@@ -2690,6 +3105,7 @@
       } catch (err) {
         throw createCloudContingencyError('Usuário salvo apenas no cache local (falha ao gravar no Firestore)', err, true);
       }
+      this.syncHubUserFromLegacyUser(normalized, null, false);
       return clone(normalized);
     },
 
@@ -2700,6 +3116,379 @@
 
     subscribeToUsers(callback) {
       return this.subscribe(FIRESTORE_COLLECTIONS.USERS, callback);
+    },
+
+    // =========================================================================
+    // Hub Central: Base de Perfis (hub_usuarios), Amizades & Notificações (Etapa 1)
+    // =========================================================================
+
+    inferHubUserType: inferHubUserType,
+    buildDefaultHubPermissions: buildDefaultHubPermissions,
+
+    syncHubUserFromLegacyUser(legacyUser, extraPartial, strictWrite) {
+      if (!legacyUser || !legacyUser.id) return null;
+      const legacyUsers = safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS);
+      const list = mergeHubUsersWithDefaults(safeRead(STORAGE_KEYS.HUB_USERS, []), legacyUsers);
+      const idx = list.findIndex(function (hu) { return hu.id === legacyUser.id; });
+      const existing = idx !== -1 ? list[idx] : {};
+      const nextHub = normalizeHubUser(
+        Object.assign(
+          {},
+          existing,
+          {
+            id: legacyUser.id,
+            nome: legacyUser.displayName || legacyUser.username || existing.nome,
+            username: legacyUser.username || existing.username,
+            sex: legacyUser.sex,
+            rank: legacyUser.rank,
+            profileKind: legacyUser.profileKind,
+            signupOrigin: legacyUser.signupOrigin,
+            brawlInviterName: legacyUser.brawlInviterName,
+            isResponsible: legacyUser.isResponsible,
+            avatarEmoji: legacyUser.avatarEmoji || existing.avatar,
+            avatarUrl: legacyUser.avatarUrl !== undefined ? legacyUser.avatarUrl : existing.avatarUrl,
+            permissions: legacyUser.permissions,
+          },
+          extraPartial || {}
+        ),
+        existing
+      );
+      if (idx === -1) list.push(nextHub);
+      else list[idx] = nextHub;
+      safeWrite(STORAGE_KEYS.HUB_USERS, list);
+      notify(FIRESTORE_COLLECTIONS.HUB_USERS, list);
+      if (strictWrite) {
+        return syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_USERS, nextHub.id, nextHub).then(function () {
+          return clone(nextHub);
+        });
+      }
+      syncDocToFirestore(FIRESTORE_COLLECTIONS.HUB_USERS, nextHub.id, nextHub);
+      return clone(nextHub);
+    },
+
+    async getHubUsers() {
+      return this.getItems(FIRESTORE_COLLECTIONS.HUB_USERS);
+    },
+
+    async getHubUserById(userId) {
+      const list = await this.getHubUsers();
+      return list.find(function (hu) { return hu.id === userId; }) || null;
+    },
+
+    subscribeToHubUsers(callback) {
+      return this.subscribe(FIRESTORE_COLLECTIONS.HUB_USERS, callback);
+    },
+
+    async updateHubUserProfile(userId, partial) {
+      const list = await this.getHubUsers();
+      const idx = list.findIndex(function (hu) { return hu.id === userId; });
+      const existing = idx !== -1 ? list[idx] : { id: userId };
+      const updated = normalizeHubUser(
+        Object.assign({}, existing, partial || {}, {
+          id: userId,
+          updatedAt: new Date().toISOString(),
+        }),
+        existing
+      );
+      if (idx === -1) list.push(updated);
+      else list[idx] = updated;
+      safeWrite(STORAGE_KEYS.HUB_USERS, list);
+      notify(FIRESTORE_COLLECTIONS.HUB_USERS, list);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_USERS, updated.id, updated);
+      } catch (err) {
+        console.warn('[QGDataService] updateHubUserProfile salvo localmente:', err);
+      }
+      return clone(updated);
+    },
+
+    async getHubFriendships() {
+      return this.getItems(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS);
+    },
+
+    subscribeToHubFriendships(callback) {
+      return this.subscribe(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS, callback);
+    },
+
+    getConfirmedFriendsFromList(friendships, userId) {
+      if (!userId) return [];
+      return (Array.isArray(friendships) ? friendships : []).filter(function (fr) {
+        const users = Array.isArray(fr && fr.usuarios) ? fr.usuarios : [];
+        return fr && fr.status === 'aceito' && users.indexOf(userId) !== -1;
+      });
+    },
+
+    getFriendshipRelation(friendships, uidA, uidB) {
+      if (!uidA || !uidB || uidA === uidB) return null;
+      const docId = getFriendshipDocId(uidA, uidB);
+      return (
+        (Array.isArray(friendships) ? friendships : []).find(function (fr) {
+          if (!fr) return false;
+          if (fr.id === docId) return true;
+          const users = Array.isArray(fr.usuarios) ? fr.usuarios : [];
+          return users.indexOf(uidA) !== -1 && users.indexOf(uidB) !== -1;
+        }) || null
+      );
+    },
+
+    async areUsersFriends(uidA, uidB) {
+      const friendships = await this.getHubFriendships();
+      const rel = this.getFriendshipRelation(friendships, uidA, uidB);
+      return Boolean(rel && rel.status === 'aceito');
+    },
+
+    async getHubNotifications(userId) {
+      const all = await this.getItems(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS);
+      const sorted = (Array.isArray(all) ? all : []).slice().sort(function (a, b) {
+        return (Number(b && b.createdAtMs) || 0) - (Number(a && a.createdAtMs) || 0);
+      });
+      if (!userId) return sorted;
+      return sorted.filter(function (n) {
+        return n && n.destinatarioId === userId;
+      });
+    },
+
+    subscribeToHubNotifications(callback) {
+      return this.subscribe(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, callback);
+    },
+
+    async sendFriendRequest(fromUser, toUser) {
+      if (!fromUser || !fromUser.id || !toUser || !toUser.id) {
+        throw new Error('Usuários inválidos para pedido de amizade.');
+      }
+      if (fromUser.id === toUser.id) {
+        throw new Error('Você não pode enviar convite para si mesmo.');
+      }
+
+      const friendships = await this.getHubFriendships();
+      const existing = this.getFriendshipRelation(friendships, fromUser.id, toUser.id);
+      if (existing && existing.status === 'aceito') {
+        throw new Error((toUser.nome || toUser.displayName) + ' já está na sua lista de amigos!');
+      }
+      if (existing && existing.status === 'pendente') {
+        throw new Error('Já existe um pedido de amizade pendente com ' + (toUser.nome || toUser.displayName) + '.');
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const friendshipId = getFriendshipDocId(fromUser.id, toUser.id);
+      const fromName = fromUser.nome || fromUser.displayName || fromUser.username || 'Integrante';
+      const toName = toUser.nome || toUser.displayName || toUser.username || 'Integrante';
+
+      const friendshipDoc = {
+        id: friendshipId,
+        usuarios: [fromUser.id, toUser.id].sort(),
+        solicitanteId: fromUser.id,
+        solicitanteNome: fromName,
+        destinatarioId: toUser.id,
+        destinatarioNome: toName,
+        status: 'pendente',
+        createdAtMs: nowMs,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const nextFriendships = friendships.filter(function (f) { return f.id !== friendshipId; });
+      nextFriendships.push(friendshipDoc);
+      safeWrite(STORAGE_KEYS.HUB_FRIENDSHIPS, nextFriendships);
+      notify(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS, nextFriendships);
+
+      const notifDoc = {
+        id: generateId('ntf'),
+        tipo: 'amizade',
+        friendshipId: friendshipId,
+        remetenteId: fromUser.id,
+        remetenteNome: fromName,
+        remetenteAvatar: fromUser.avatar || fromUser.avatarEmoji || '👤',
+        remetenteAvatarUrl: fromUser.avatarUrl || '',
+        destinatarioId: toUser.id,
+        destinatarioNome: toName,
+        titulo: 'Convite de Amizade',
+        mensagem: fromName + ' quer ser seu amigo no QG do Papai!',
+        status: 'pendente',
+        lida: false,
+        createdAtMs: nowMs,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const notifications = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+      notifications.push(notifDoc);
+      safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, notifications);
+      notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, notifications);
+
+      try {
+        await Promise.all([
+          syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS, friendshipDoc.id, friendshipDoc),
+          syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, notifDoc.id, notifDoc),
+        ]);
+      } catch (err) {
+        console.warn('[QGDataService] Pedido de amizade salvo localmente (Firestore pendente):', err);
+      }
+
+      return { friendship: clone(friendshipDoc), notification: clone(notifDoc) };
+    },
+
+    async respondToHubInvite(notif, accept, actingUser) {
+      if (!notif) throw new Error('Convite não encontrado.');
+      const nextStatus = accept ? 'aceito' : 'recusado';
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const actorName =
+        (actingUser && (actingUser.nome || actingUser.displayName || actingUser.username)) ||
+        notif.destinatarioNome ||
+        'Integrante';
+
+      const friendships = await this.getHubFriendships();
+      const friendshipId =
+        notif.friendshipId ||
+        getFriendshipDocId(notif.remetenteId, notif.destinatarioId);
+      let updatedFriendship = null;
+      const nextFriendships = friendships.slice();
+      const fIdx = nextFriendships.findIndex(function (f) { return f.id === friendshipId; });
+      if (notif.tipo === 'amizade') {
+        if (fIdx !== -1) {
+          updatedFriendship = Object.assign({}, nextFriendships[fIdx], {
+            status: nextStatus,
+            updatedAt: nowIso,
+            respondedAtMs: nowMs,
+          });
+          nextFriendships[fIdx] = updatedFriendship;
+        } else if (notif.remetenteId && notif.destinatarioId) {
+          updatedFriendship = {
+            id: friendshipId,
+            usuarios: [notif.remetenteId, notif.destinatarioId].sort(),
+            solicitanteId: notif.remetenteId,
+            solicitanteNome: notif.remetenteNome || 'Integrante',
+            destinatarioId: notif.destinatarioId,
+            destinatarioNome: actorName,
+            status: nextStatus,
+            createdAtMs: notif.createdAtMs || nowMs,
+            respondedAtMs: nowMs,
+            createdAt: notif.createdAt || nowIso,
+            updatedAt: nowIso,
+          };
+          nextFriendships.push(updatedFriendship);
+        }
+        safeWrite(STORAGE_KEYS.HUB_FRIENDSHIPS, nextFriendships);
+        notify(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS, nextFriendships);
+      }
+
+      const notifications = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+      let updatedNotif = null;
+      const nextNotifications = notifications.map(function (n) {
+        if (n.id === notif.id) {
+          updatedNotif = Object.assign({}, n, {
+            status: nextStatus,
+            lida: true,
+            updatedAt: nowIso,
+            respondedAtMs: nowMs,
+          });
+          return updatedNotif;
+        }
+        return n;
+      });
+
+      let feedbackNotif = null;
+      if (notif.tipo === 'amizade' && accept && notif.remetenteId) {
+        feedbackNotif = {
+          id: generateId('ntf'),
+          tipo: 'sistema',
+          friendshipId: friendshipId,
+          remetenteId: notif.destinatarioId,
+          remetenteNome: actorName,
+          remetenteAvatar: (actingUser && (actingUser.avatar || actingUser.avatarEmoji)) || '🤝',
+          remetenteAvatarUrl: (actingUser && actingUser.avatarUrl) || '',
+          destinatarioId: notif.remetenteId,
+          destinatarioNome: notif.remetenteNome || '',
+          titulo: 'Amizade confirmada!',
+          mensagem: actorName + ' aceitou seu pedido de amizade no QG!',
+          status: 'aceito',
+          lida: false,
+          createdAtMs: nowMs,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        nextNotifications.push(feedbackNotif);
+      }
+
+      safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, nextNotifications);
+      notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, nextNotifications);
+
+      try {
+        const ops = [];
+        if (updatedFriendship) {
+          ops.push(
+            syncDocToFirestoreStrict(
+              FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS,
+              updatedFriendship.id,
+              updatedFriendship
+            )
+          );
+        }
+        if (updatedNotif) {
+          ops.push(
+            syncDocToFirestoreStrict(
+              FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS,
+              updatedNotif.id,
+              updatedNotif
+            )
+          );
+        }
+        if (feedbackNotif) {
+          ops.push(
+            syncDocToFirestoreStrict(
+              FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS,
+              feedbackNotif.id,
+              feedbackNotif
+            )
+          );
+        }
+        await Promise.all(ops);
+      } catch (err) {
+        console.warn('[QGDataService] Resposta de convite salva localmente (Firestore pendente):', err);
+      }
+
+      return { friendship: updatedFriendship, notification: updatedNotif };
+    },
+
+    async markHubNotificationRead(notifId) {
+      if (!notifId) return false;
+      const notifications = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+      let target = null;
+      const next = notifications.map(function (n) {
+        if (n.id !== notifId) return n;
+        target = Object.assign({}, n, { lida: true, updatedAt: new Date().toISOString() });
+        return target;
+      });
+      if (!target) return false;
+      safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, next);
+      notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, next);
+      syncDocToFirestore(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, target.id, target);
+      return true;
+    },
+
+    async markAllHubNotificationsRead(userId) {
+      if (!userId) return 0;
+      const notifications = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+      const nowIso = new Date().toISOString();
+      const changed = [];
+      const next = notifications.map(function (n) {
+        if (n && n.destinatarioId === userId && !n.lida) {
+          const upd = Object.assign({}, n, { lida: true, updatedAt: nowIso });
+          changed.push(upd);
+          return upd;
+        }
+        return n;
+      });
+      if (changed.length > 0) {
+        safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, next);
+        notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, next);
+        changed.forEach(function (upd) {
+          syncDocToFirestore(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, upd.id, upd);
+        });
+      }
+      return changed.length;
     },
 
     async getRanks() {

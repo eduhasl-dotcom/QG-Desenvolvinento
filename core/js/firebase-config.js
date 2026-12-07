@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Configuração Centralizada do Firebase Firestore (dev 3.6.2)
+ * QG do Papai — Configuração Centralizada do Firebase Firestore (dev 3.6.3)
  *
  * Projeto: qgdopapai-com-br
  * SDK Modular Web v13.4.0 via ES Modules + Ponte global para o Hub Central e Módulos.
@@ -92,6 +92,9 @@ const HUB_COLLECTIONS = {
   VALIDATION_LOGS: "logs_validacao",
   VALIDATION: "logs_validacao",
   LOGS: "logs",
+  HUB_USERS: "hub_usuarios",
+  HUB_FRIENDSHIPS: "hub_amizades",
+  HUB_NOTIFICATIONS: "hub_notificacoes",
 };
 
 function normalizeDocSnapshot(snap) {
@@ -487,7 +490,7 @@ const firestoreBridge = dbInstance
 
 if (typeof window !== "undefined") {
   window.QGFirebaseConfig = {
-    version: "dev 3.6.2",
+    version: "dev 3.6.3",
     credentials: firebaseConfig,
     chatCollections: CHAT_COLLECTIONS,
     hubCollections: HUB_COLLECTIONS,

@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Controladores de Interface do Hub Central (dev 3.6 · Vanilla JS)
+ * QG do Papai — Controladores de Interface do Hub Central (dev 3.6.3 · Vanilla JS)
  *
  * Toda persistência do Hub passa por window.QGDataService (core/js/firebase-service.js),
  * enquanto o módulo de chat isolado usa ./modulos/chat/ e window.QGChatRepository.
@@ -99,6 +99,62 @@
     if (kind === 'miguel') return 'Miguel';
     if (kind === 'sophia') return 'Sophia';
     return 'Papai';
+  }
+
+  function formatHubUserTypeLabel(tipo) {
+    if (tipo === 'master') return 'Master';
+    if (tipo === 'filho') return 'Filho(a)';
+    if (tipo === 'familia') return 'Família';
+    if (tipo === 'brawl') return 'Brawl Stars';
+    return 'Comum';
+  }
+
+  function getHubTypeBadgeClass(tipo) {
+    if (tipo === 'master') return 'hub-type-badge hub-type-badge--master';
+    if (tipo === 'filho') return 'hub-type-badge hub-type-badge--filho';
+    if (tipo === 'brawl') return 'hub-type-badge hub-type-badge--brawl';
+    return 'hub-type-badge';
+  }
+
+  function playBrawlInviteSound() {
+    try {
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(784, now); // Sol 5
+      gain1.gain.setValueAtTime(0.001, now);
+      gain1.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.17);
+
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(1046.5, now + 0.11); // Dó 6
+      gain2.gain.setValueAtTime(0.001, now + 0.11);
+      gain2.gain.exponentialRampToValueAtTime(0.16, now + 0.13);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+      osc2.start(now + 0.11);
+      osc2.stop(now + 0.36);
+
+      setTimeout(function () {
+        if (ctx && typeof ctx.close === 'function') {
+          ctx.close().catch(function () {});
+        }
+      }, 500);
+    } catch (err) {
+      // Silencia erros de autoplay do navegador
+    }
   }
 
   function formatInviteStatus(status) {
@@ -1506,10 +1562,80 @@
     const quickMissionForm = document.getElementById('lobby-quick-mission-form');
     const quickMissionInput = document.getElementById('lobby-quick-mission-input');
 
+    // Etapa 1: Elementos de Perfil Hub, Sininho, Atalhos Dinâmicos, Amigos e Modais
+    const userTypeBadgeEl = document.getElementById('lobby-user-type-badge');
+    const bioViewEl = document.getElementById('lobby-bio-view');
+    const bioTextEl = document.getElementById('lobby-bio-text');
+    const btnEditBio = document.getElementById('btn-lobby-edit-bio');
+    const bioForm = document.getElementById('lobby-bio-form');
+    const bioInput = document.getElementById('lobby-bio-input');
+    const favGamesInput = document.getElementById('lobby-favgames-input');
+    const btnCancelBio = document.getElementById('btn-lobby-cancel-bio');
+
+    const etapa1ActionsSection = document.getElementById('lobby-etapa1-actions-section');
+    const etapa1ActionsSub = document.getElementById('lobby-etapa1-actions-sub');
+    const etapa1ActionsGrid = document.getElementById('lobby-etapa1-actions-grid');
+
+    const friendsSection = document.getElementById('lobby-friends-section');
+    const friendsCountEl = document.getElementById('lobby-friends-count');
+    const friendsListEl = document.getElementById('lobby-friends-list');
+    const friendSearchInput = document.getElementById('lobby-friend-search-input');
+    const friendSearchResultsEl = document.getElementById('lobby-user-search-results');
+
+    const bellBtn = document.getElementById('btn-lobby-notifications-bell');
+    const bellBadgeEl = document.getElementById('lobby-bell-badge');
+    const notificationsModal = document.getElementById('lobby-notifications-modal');
+    const notificationsSummaryEl = document.getElementById('lobby-notifications-summary');
+    const notifLimitHintEl = document.getElementById('lobby-notif-limit-hint');
+    const notificationsListEl = document.getElementById('lobby-notifications-list');
+    const btnCloseNotifModal = document.getElementById('btn-close-notifications-modal');
+    const btnDoneNotifModal = document.getElementById('btn-done-notifications-modal');
+    const btnMarkAllNotifsRead = document.getElementById('btn-mark-all-notifs-read');
+    const btnShowAllNotifs = document.getElementById('btn-show-all-notifications');
+
+    const publicProfileModal = document.getElementById('lobby-public-profile-modal');
+    const publicProfileAvatar = document.getElementById('public-profile-avatar');
+    const publicProfileName = document.getElementById('public-profile-name');
+    const publicProfileUsername = document.getElementById('public-profile-username');
+    const publicProfileStatusPill = document.getElementById('public-profile-status-pill');
+    const publicProfileTypePill = document.getElementById('public-profile-type-pill');
+    const publicProfileBio = document.getElementById('public-profile-bio');
+    const publicProfileGames = document.getElementById('public-profile-games');
+    const publicProfileScore = document.getElementById('public-profile-score');
+    const btnPublicFriendAction = document.getElementById('btn-public-profile-friend-action');
+    const btnClosePublicProfile = document.getElementById('btn-close-public-profile');
+    const btnClosePublicProfileFooter = document.getElementById('btn-public-profile-close-footer');
+
+    const invitePopupModal = document.getElementById('lobby-invite-popup');
+    const invitePopupBadge = document.getElementById('invite-popup-badge');
+    const invitePopupTitle = document.getElementById('invite-popup-title');
+    const invitePopupQueueTag = document.getElementById('invite-popup-queue-tag');
+    const invitePopupOfflineTag = document.getElementById('invite-popup-offline-tag');
+    const invitePopupAvatar = document.getElementById('invite-popup-sender-avatar');
+    const invitePopupSenderName = document.getElementById('invite-popup-sender-name');
+    const invitePopupMessage = document.getElementById('invite-popup-message');
+    const btnInviteSenderProfile = document.getElementById('btn-invite-sender-profile');
+    const btnInviteAccept = document.getElementById('btn-invite-accept');
+    const btnInviteReject = document.getElementById('btn-invite-reject');
+    const btnInviteLater = document.getElementById('btn-invite-later');
+
     let currentUser = null;
     let currentUsers = [];
+    let currentHubUsers = [];
+    let currentFriendships = [];
+    let currentNotifications = [];
+    let currentPresenceList = [];
     let currentDefaultGallery = [];
     let currentConfig = null;
+    let showAllNotifications = false;
+    let selectedPublicUserId = null;
+    let reopenInvitePopupAfterPublicProfile = false;
+    let activeInvitePopupNotif = null;
+    let lobbySessionOpenedMs = Date.now();
+    let initialOfflineQueueChecked = false;
+    let hubNotificationsHydrated = false;
+    const alertedInviteIds = new Set();
+    const dismissedInviteIds = new Set();
 
     const editProfileController = bindProfileEditLayer(
       service,
@@ -1700,8 +1826,636 @@
       }
     }
 
+    function resolveCurrentHubUser() {
+      if (!currentUser) return null;
+      const found = (currentHubUsers || []).find(function (hu) { return hu.id === currentUser.id; });
+      if (found) return found;
+      return service.syncHubUserFromLegacyUser(currentUser, { online: true, ultimoAcessoMs: Date.now() }, false);
+    }
+
+    function isHubUserOnline(hubUser) {
+      if (!hubUser) return false;
+      if (currentUser && hubUser.id === currentUser.id) return true;
+      const inPresence = (currentPresenceList || []).some(function (p) { return p && p.userId === hubUser.id; });
+      if (inPresence) return true;
+      return Boolean(hubUser.online && hubUser.ultimoAcessoMs && Date.now() - hubUser.ultimoAcessoMs <= 90000);
+    }
+
+    function renderHubAvatar(container, hubUser) {
+      if (!container) return;
+      if (hubUser && hubUser.avatarUrl) {
+        renderAvatarContent(
+          container,
+          { displayName: hubUser.nome, avatarUrl: hubUser.avatarUrl, profileKind: hubUser.id },
+          service
+        );
+        return;
+      }
+      container.innerHTML = '';
+      container.textContent = (hubUser && hubUser.avatar) || '👤';
+    }
+
+    function renderEtapa1DynamicActions(hubUser) {
+      if (!etapa1ActionsSection || !etapa1ActionsGrid || !hubUser || !currentUser) return;
+      const perms = hubUser.permissoes || {};
+      const cards = [];
+
+      if (perms.acessoTotalMaster || perms.verChats) {
+        cards.push({
+          icon: '💬',
+          title: 'Chats / Salas',
+          sub: 'Conversas e salas da família',
+          href: './modulos/chat/chat.html?uid=' + encodeURIComponent(currentUser.id || ''),
+        });
+      }
+      if (perms.acessoTotalMaster || perms.verJogos) {
+        cards.push({
+          icon: '🎮',
+          title: 'Jogos',
+          sub: 'Partidas e desafios (Etapa 3)',
+          action: 'jogos',
+        });
+      }
+      if (perms.acessoTotalMaster || perms.verAmigos) {
+        cards.push({
+          icon: '🤝',
+          title: 'Amigos',
+          sub: 'Lista de amigos e convites',
+          action: 'amigos',
+        });
+      }
+      if (perms.acessoTotalMaster || perms.verAtividadeCasa) {
+        cards.push({
+          icon: '📚',
+          title: 'Atividade de Casa',
+          sub: 'Lições e tarefas combinadas',
+          action: 'atividade_casa',
+        });
+      }
+      if (perms.acessoTotalMaster || perms.verFinanceiro) {
+        cards.push({
+          icon: '💰',
+          title: 'Financeiro',
+          sub: 'Mesada e metas do QG',
+          action: 'financeiro',
+        });
+      }
+
+      etapa1ActionsSection.hidden = cards.length === 0;
+      if (etapa1ActionsSub) {
+        etapa1ActionsSub.textContent =
+          'Perfil ' + formatHubUserTypeLabel(hubUser.tipoUsuario) + ' · espaços habilitados';
+      }
+
+      etapa1ActionsGrid.innerHTML = '';
+      cards.forEach(function (item) {
+        const el = item.href ? document.createElement('a') : document.createElement('button');
+        el.className = 'hub-action-tile tactile';
+        if (item.href) {
+          el.href = item.href;
+        } else {
+          el.type = 'button';
+          el.addEventListener('click', function () {
+            if (item.action === 'amigos' && friendsSection) {
+              friendsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              if (friendSearchInput) setTimeout(function () { friendSearchInput.focus(); }, 250);
+              return;
+            }
+            if (devModulesSection && !devModulesSection.hidden) {
+              devModulesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              return;
+            }
+            showToast(item.title + ': espaço preparado para as próximas etapas!', 'success');
+          });
+        }
+        el.innerHTML =
+          '<span class="hub-action-tile__icon" aria-hidden="true">' +
+          escapeHtml(item.icon) +
+          '</span>' +
+          '<div>' +
+          '  <span class="hub-action-tile__title">' +
+          escapeHtml(item.title) +
+          '</span>' +
+          '  <span class="hub-action-tile__sub">' +
+          escapeHtml(item.sub) +
+          '</span>' +
+          '</div>';
+        etapa1ActionsGrid.appendChild(el);
+      });
+    }
+
+    function openPublicProfileModal(targetUserId) {
+      if (!publicProfileModal || !targetUserId) return;
+      const target = (currentHubUsers || []).find(function (hu) { return hu.id === targetUserId; });
+      if (!target) {
+        showToast('Perfil público ainda não sincronizado.', 'error');
+        return;
+      }
+
+      if (invitePopupModal && !invitePopupModal.hidden) {
+        reopenInvitePopupAfterPublicProfile = true;
+        invitePopupModal.hidden = true;
+      }
+
+      selectedPublicUserId = target.id;
+      const online = isHubUserOnline(target);
+
+      renderHubAvatar(publicProfileAvatar, target);
+      if (publicProfileName) publicProfileName.textContent = target.nome || 'Integrante';
+      if (publicProfileUsername) publicProfileUsername.textContent = '@' + (target.username || target.id);
+      if (publicProfileStatusPill) {
+        publicProfileStatusPill.textContent = online ? '🟢 Online agora' : '⚪ Offline';
+        publicProfileStatusPill.classList.toggle('is-online', online);
+      }
+      if (publicProfileTypePill) {
+        publicProfileTypePill.textContent = formatHubUserTypeLabel(target.tipoUsuario);
+        publicProfileTypePill.className = getHubTypeBadgeClass(target.tipoUsuario);
+      }
+      if (publicProfileBio) {
+        publicProfileBio.textContent = target.bio || 'Ainda não escreveu um recado "Quem sou eu".';
+      }
+      if (publicProfileGames) {
+        publicProfileGames.innerHTML = '';
+        const games = Array.isArray(target.jogosFavoritos) && target.jogosFavoritos.length
+          ? target.jogosFavoritos
+          : ['Brawl Stars'];
+        games.forEach(function (g) {
+          const chip = document.createElement('span');
+          chip.className = 'hub-game-chip';
+          chip.textContent = g;
+          publicProfileGames.appendChild(chip);
+        });
+      }
+      if (publicProfileScore) {
+        const pts = Number(target.pontuacao) || 0;
+        publicProfileScore.textContent = pts + ' pts (ranking em breve)';
+      }
+
+      if (btnPublicFriendAction && currentUser) {
+        if (target.id === currentUser.id) {
+          btnPublicFriendAction.hidden = true;
+        } else {
+          btnPublicFriendAction.hidden = false;
+          const rel = service.getFriendshipRelation(currentFriendships, currentUser.id, target.id);
+          if (rel && rel.status === 'aceito') {
+            btnPublicFriendAction.disabled = true;
+            btnPublicFriendAction.textContent = 'Amigos no QG ✓';
+            btnPublicFriendAction.className = 'btn btn--secondary tactile';
+          } else if (rel && rel.status === 'pendente' && rel.solicitanteId === currentUser.id) {
+            btnPublicFriendAction.disabled = true;
+            btnPublicFriendAction.textContent = 'Pedido enviado';
+            btnPublicFriendAction.className = 'btn btn--secondary tactile';
+          } else if (rel && rel.status === 'pendente') {
+            btnPublicFriendAction.disabled = false;
+            btnPublicFriendAction.textContent = 'Responder convite';
+            btnPublicFriendAction.className = 'btn btn--amber tactile';
+          } else {
+            btnPublicFriendAction.disabled = false;
+            btnPublicFriendAction.textContent = '+ Adicionar amigo';
+            btnPublicFriendAction.className = 'btn btn--primary tactile';
+          }
+        }
+      }
+
+      publicProfileModal.hidden = false;
+    }
+
+    function closePublicProfileModal() {
+      if (publicProfileModal) publicProfileModal.hidden = true;
+      selectedPublicUserId = null;
+      if (reopenInvitePopupAfterPublicProfile && activeInvitePopupNotif && invitePopupModal) {
+        reopenInvitePopupAfterPublicProfile = false;
+        invitePopupModal.hidden = false;
+      } else {
+        reopenInvitePopupAfterPublicProfile = false;
+      }
+    }
+
+    function renderFriendsAndSearchSection() {
+      if (!friendsSection || !currentUser) return;
+      const perms = (resolveCurrentHubUser() && resolveCurrentHubUser().permissoes) || {};
+      if (!perms.acessoTotalMaster && perms.verAmigos === false) {
+        friendsSection.hidden = true;
+        return;
+      }
+      friendsSection.hidden = false;
+
+      const confirmedRels = service.getConfirmedFriendsFromList(currentFriendships, currentUser.id);
+      const friendIds = confirmedRels
+        .map(function (fr) {
+          return (fr.usuarios || []).find(function (uid) { return uid !== currentUser.id; }) || '';
+        })
+        .filter(Boolean);
+
+      if (friendsCountEl) {
+        friendsCountEl.textContent =
+          friendIds.length + (friendIds.length === 1 ? ' amigo' : ' amigos');
+      }
+
+      if (friendsListEl) {
+        friendsListEl.innerHTML = '';
+        if (friendIds.length === 0) {
+          friendsListEl.innerHTML =
+            '<p class="hub-empty-note">Você ainda não adicionou amigos no QG. Use a busca abaixo para enviar um convite!</p>';
+        } else {
+          friendIds.forEach(function (fid) {
+            const friendUser = (currentHubUsers || []).find(function (hu) { return hu.id === fid; });
+            if (!friendUser) return;
+            const online = isHubUserOnline(friendUser);
+
+            const card = document.createElement('div');
+            card.className = 'hub-friend-card';
+
+            const profileBtn = document.createElement('button');
+            profileBtn.type = 'button';
+            profileBtn.className = 'hub-friend-card__profile-btn tactile';
+            profileBtn.addEventListener('click', function () {
+              openPublicProfileModal(friendUser.id);
+            });
+
+            const av = document.createElement('div');
+            av.className = 'user-avatar-badge';
+            renderHubAvatar(av, friendUser);
+
+            const textWrap = document.createElement('div');
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'hub-friend-card__name';
+            nameSpan.textContent = friendUser.nome;
+
+            const subSpan = document.createElement('span');
+            subSpan.className = 'hub-friend-card__sub';
+            const dot = document.createElement('span');
+            dot.className = 'hub-status-dot' + (online ? ' is-online' : '');
+            const stText = document.createElement('span');
+            stText.textContent =
+              (online ? 'Online' : 'Offline') + ' · ' + formatHubUserTypeLabel(friendUser.tipoUsuario);
+            subSpan.appendChild(dot);
+            subSpan.appendChild(stText);
+
+            textWrap.appendChild(nameSpan);
+            textWrap.appendChild(subSpan);
+            profileBtn.appendChild(av);
+            profileBtn.appendChild(textWrap);
+
+            const viewBtn = document.createElement('button');
+            viewBtn.type = 'button';
+            viewBtn.className = 'btn btn--secondary btn--sm tactile';
+            viewBtn.textContent = 'Perfil';
+            viewBtn.addEventListener('click', function () {
+              openPublicProfileModal(friendUser.id);
+            });
+
+            card.appendChild(profileBtn);
+            card.appendChild(viewBtn);
+            friendsListEl.appendChild(card);
+          });
+        }
+      }
+
+      if (friendSearchResultsEl) {
+        const query = (friendSearchInput ? friendSearchInput.value : '').trim().toLowerCase();
+        const others = (currentHubUsers || []).filter(function (hu) {
+          if (!hu || hu.id === currentUser.id) return false;
+          if (!query) {
+            return friendIds.indexOf(hu.id) === -1;
+          }
+          const haystack = ((hu.nome || '') + ' ' + (hu.username || '')).toLowerCase();
+          return haystack.indexOf(query) !== -1;
+        });
+
+        friendSearchResultsEl.innerHTML = '';
+        const sliceList = query ? others : others.slice(0, 4);
+        if (sliceList.length === 0) {
+          friendSearchResultsEl.innerHTML = query
+            ? '<p class="hub-empty-note">Nenhum integrante encontrado com "' + escapeHtml(query) + '".</p>'
+            : '';
+          return;
+        }
+
+        sliceList.forEach(function (candidate) {
+          const row = document.createElement('div');
+          row.className = 'hub-search-row';
+
+          const leftBtn = document.createElement('button');
+          leftBtn.type = 'button';
+          leftBtn.className = 'hub-friend-card__profile-btn tactile';
+          leftBtn.addEventListener('click', function () {
+            openPublicProfileModal(candidate.id);
+          });
+
+          const av = document.createElement('div');
+          av.className = 'user-avatar-badge';
+          renderHubAvatar(av, candidate);
+
+          const info = document.createElement('div');
+          const nameEl = document.createElement('span');
+          nameEl.className = 'hub-friend-card__name';
+          nameEl.textContent = candidate.nome;
+          const subEl = document.createElement('span');
+          subEl.className = 'hub-friend-card__sub';
+          subEl.textContent = '@' + candidate.username + ' · ' + formatHubUserTypeLabel(candidate.tipoUsuario);
+          info.appendChild(nameEl);
+          info.appendChild(subEl);
+
+          leftBtn.appendChild(av);
+          leftBtn.appendChild(info);
+
+          const rel = service.getFriendshipRelation(currentFriendships, currentUser.id, candidate.id);
+          const actionBtn = document.createElement('button');
+          actionBtn.type = 'button';
+
+          if (rel && rel.status === 'aceito') {
+            actionBtn.className = 'btn btn--secondary btn--sm tactile';
+            actionBtn.disabled = true;
+            actionBtn.textContent = 'Amigos ✓';
+          } else if (rel && rel.status === 'pendente' && rel.solicitanteId === currentUser.id) {
+            actionBtn.className = 'btn btn--secondary btn--sm tactile';
+            actionBtn.disabled = true;
+            actionBtn.textContent = 'Convite enviado';
+          } else if (rel && rel.status === 'pendente') {
+            actionBtn.className = 'btn btn--amber btn--sm tactile';
+            actionBtn.textContent = 'Responder';
+            actionBtn.addEventListener('click', function () {
+              const pendingNotif = (currentNotifications || []).find(function (n) {
+                return (
+                  n &&
+                  n.destinatarioId === currentUser.id &&
+                  n.remetenteId === candidate.id &&
+                  n.status === 'pendente'
+                );
+              });
+              if (pendingNotif) {
+                showInvitePopup(pendingNotif, false, false);
+              } else {
+                openPublicProfileModal(candidate.id);
+              }
+            });
+          } else {
+            actionBtn.className = 'btn btn--primary btn--sm tactile';
+            actionBtn.textContent = '+ Adicionar amigo';
+            actionBtn.addEventListener('click', async function () {
+              try {
+                const me = resolveCurrentHubUser();
+                await service.sendFriendRequest(me, candidate);
+                showToast('Convite de amizade enviado para ' + candidate.nome + '!', 'success');
+              } catch (err) {
+                showToast((err && err.message) || 'Erro ao enviar convite.', 'error');
+              }
+            });
+          }
+
+          row.appendChild(leftBtn);
+          row.appendChild(actionBtn);
+          friendSearchResultsEl.appendChild(row);
+        });
+      }
+    }
+
+    function getUserNotificationsSorted() {
+      if (!currentUser) return [];
+      return (currentNotifications || [])
+        .filter(function (n) { return n && n.destinatarioId === currentUser.id; })
+        .slice()
+        .sort(function (a, b) {
+          return (Number(b && b.createdAtMs) || 0) - (Number(a && a.createdAtMs) || 0);
+        });
+    }
+
+    function renderNotificationsBellAndModal() {
+      if (!currentUser) return;
+      const userNotifs = getUserNotificationsSorted();
+      const unreadCount = userNotifs.filter(function (n) { return !n.lida; }).length;
+
+      if (bellBadgeEl) {
+        bellBadgeEl.hidden = unreadCount === 0;
+        bellBadgeEl.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+      }
+      if (bellBtn) {
+        bellBtn.classList.toggle('has-unread', unreadCount > 0);
+      }
+
+      if (notificationsSummaryEl) {
+        notificationsSummaryEl.textContent =
+          userNotifs.length === 0
+            ? 'Nenhuma notificação no momento'
+            : unreadCount +
+              (unreadCount === 1 ? ' não lida' : ' não lidas') +
+              ' · ' +
+              userNotifs.length +
+              ' no total';
+      }
+
+      const visibleNotifs = showAllNotifications ? userNotifs : userNotifs.slice(0, 10);
+      if (notifLimitHintEl) {
+        notifLimitHintEl.textContent =
+          userNotifs.length <= 10
+            ? 'Exibindo ' + userNotifs.length + ' notificação(ões)'
+            : showAllNotifications
+            ? 'Exibindo todas as ' + userNotifs.length + ' notificações'
+            : 'Exibindo as 10 mais recentes de ' + userNotifs.length;
+      }
+
+      if (btnShowAllNotifs) {
+        const hasMore = userNotifs.length > 10 && !showAllNotifications;
+        btnShowAllNotifs.hidden = !hasMore;
+        if (hasMore) {
+          btnShowAllNotifs.textContent = 'Exibir todas (' + userNotifs.length + ')';
+        }
+      }
+
+      if (btnMarkAllNotifsRead) {
+        btnMarkAllNotifsRead.disabled = unreadCount === 0;
+      }
+
+      if (!notificationsListEl) return;
+      notificationsListEl.innerHTML = '';
+      if (visibleNotifs.length === 0) {
+        notificationsListEl.innerHTML =
+          '<p class="hub-empty-note">Sem convites ou notificações por enquanto. Quando alguém enviar um pedido de amizade ou convite, aparecerá aqui!</p>';
+        return;
+      }
+
+      visibleNotifs.forEach(function (notif) {
+        const card = document.createElement('div');
+        card.className = 'hub-notif-item ' + (notif.lida ? 'is-read' : 'is-unread');
+
+        const top = document.createElement('div');
+        top.className = 'hub-notif-item__top';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'hub-notif-item__title-wrap';
+        const titleEl = document.createElement('span');
+        titleEl.className = 'hub-notif-item__title';
+        titleEl.textContent = notif.titulo || 'Notificação';
+
+        const stateEl = document.createElement('span');
+        stateEl.className = 'hub-notif-state ' + (notif.lida ? 'hub-notif-state--read' : 'hub-notif-state--unread');
+        stateEl.textContent = notif.lida ? 'Lida' : 'Não lida';
+
+        titleWrap.appendChild(titleEl);
+        titleWrap.appendChild(stateEl);
+
+        const timeSpan = document.createElement('span');
+        timeSpan.className = 'hub-modal-hint';
+        timeSpan.textContent = notif.createdAtMs
+          ? new Date(notif.createdAtMs).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+          : '';
+
+        top.appendChild(titleWrap);
+        top.appendChild(timeSpan);
+
+        const msgP = document.createElement('p');
+        msgP.className = 'hub-notif-item__msg';
+        msgP.textContent = notif.mensagem || '';
+
+        const actionsDiv = document.createElement('div');
+        actionsDiv.className = 'hub-notif-item__actions';
+
+        if (notif.remetenteId) {
+          const senderBtn = document.createElement('button');
+          senderBtn.type = 'button';
+          senderBtn.className = 'hub-notif-sender-btn';
+          senderBtn.textContent = 'Ver perfil de ' + (notif.remetenteNome || 'remetente');
+          senderBtn.addEventListener('click', function () {
+            if (notificationsModal) notificationsModal.hidden = true;
+            openPublicProfileModal(notif.remetenteId);
+          });
+          actionsDiv.appendChild(senderBtn);
+        }
+
+        if (notif.status === 'pendente' && notif.tipo !== 'sistema') {
+          const accBtn = document.createElement('button');
+          accBtn.type = 'button';
+          accBtn.className = 'btn btn--success btn--sm tactile';
+          accBtn.textContent = 'Aceitar';
+          accBtn.addEventListener('click', async function () {
+            try {
+              await service.respondToHubInvite(notif, true, resolveCurrentHubUser());
+              showToast('Convite aceito!', 'success');
+            } catch (err) {
+              showToast((err && err.message) || 'Erro ao aceitar convite.', 'error');
+            }
+          });
+
+          const rejBtn = document.createElement('button');
+          rejBtn.type = 'button';
+          rejBtn.className = 'btn btn--danger-outline btn--sm tactile';
+          rejBtn.textContent = 'Recusar';
+          rejBtn.addEventListener('click', async function () {
+            try {
+              await service.respondToHubInvite(notif, false, resolveCurrentHubUser());
+              showToast('Convite recusado.', 'success');
+            } catch (err) {
+              showToast((err && err.message) || 'Erro ao recusar convite.', 'error');
+            }
+          });
+
+          actionsDiv.appendChild(accBtn);
+          actionsDiv.appendChild(rejBtn);
+        } else if (notif.status === 'aceito' || notif.status === 'recusado') {
+          const resBadge = document.createElement('span');
+          resBadge.className = 'hub-modal-hint';
+          resBadge.textContent = notif.status === 'aceito' ? '✅ Aceito' : '✖ Recusado';
+          actionsDiv.appendChild(resBadge);
+        }
+
+        if (!notif.lida) {
+          const readBtn = document.createElement('button');
+          readBtn.type = 'button';
+          readBtn.className = 'btn btn--secondary btn--sm tactile';
+          readBtn.textContent = 'Marcar lida';
+          readBtn.addEventListener('click', function () {
+            service.markHubNotificationRead(notif.id);
+          });
+          actionsDiv.appendChild(readBtn);
+        }
+
+        card.appendChild(top);
+        card.appendChild(msgP);
+        card.appendChild(actionsDiv);
+        notificationsListEl.appendChild(card);
+      });
+    }
+
+    function showInvitePopup(notif, isOfflineArrival, withSound, queueTotal) {
+      if (!invitePopupModal || !notif) return;
+      activeInvitePopupNotif = notif;
+      alertedInviteIds.add(notif.id);
+
+      const senderHub = (currentHubUsers || []).find(function (hu) { return hu.id === notif.remetenteId; });
+      if (invitePopupBadge) {
+        invitePopupBadge.textContent =
+          notif.tipo === 'chat'
+            ? '💬 CONVITE DE SALA'
+            : notif.tipo === 'jogo'
+            ? '🎮 CONVITE DE JOGO'
+            : '⭐ CONVITE DE AMIZADE';
+      }
+      if (invitePopupTitle) {
+        invitePopupTitle.textContent = notif.titulo || 'Novo Convite!';
+      }
+      if (invitePopupQueueTag) {
+        const total = Number(queueTotal) || 1;
+        invitePopupQueueTag.hidden = total <= 1;
+        invitePopupQueueTag.textContent = '1 de ' + total;
+      }
+      if (invitePopupOfflineTag) {
+        invitePopupOfflineTag.hidden = !isOfflineArrival;
+      }
+      if (invitePopupSenderName) {
+        invitePopupSenderName.textContent =
+          notif.remetenteNome || (senderHub && senderHub.nome) || 'Integrante';
+      }
+      if (invitePopupMessage) {
+        invitePopupMessage.textContent =
+          notif.mensagem || 'Enviou um convite para você no QG do Papai!';
+      }
+      if (invitePopupAvatar) {
+        renderHubAvatar(
+          invitePopupAvatar,
+          senderHub || {
+            nome: notif.remetenteNome,
+            avatar: notif.remetenteAvatar || '👤',
+            avatarUrl: notif.remetenteAvatarUrl || '',
+          }
+        );
+      }
+
+      invitePopupModal.hidden = false;
+      if (withSound) {
+        playBrawlInviteSound();
+      }
+    }
+
+    function evaluateIncomingInvites() {
+      if (!currentUser || !hubNotificationsHydrated) return;
+      const pending = getUserNotificationsSorted().filter(function (n) {
+        return n.status === 'pendente' && n.tipo !== 'sistema' && !dismissedInviteIds.has(n.id);
+      });
+
+      if (!initialOfflineQueueChecked) {
+        initialOfflineQueueChecked = true;
+        const offlinePending = pending.filter(function (n) {
+          return (Number(n.createdAtMs) || 0) <= lobbySessionOpenedMs;
+        });
+        if (offlinePending.length > 0) {
+          showInvitePopup(offlinePending[0], true, false, offlinePending.length);
+          return;
+        }
+      }
+
+      if (invitePopupModal && !invitePopupModal.hidden) return;
+      const freshOnline = pending.find(function (n) {
+        return (Number(n.createdAtMs) || 0) > lobbySessionOpenedMs && !alertedInviteIds.has(n.id);
+      });
+      if (freshOnline) {
+        showInvitePopup(freshOnline, false, true, pending.length);
+      }
+    }
+
     function renderLobbyUser() {
       const sessionUid = service.getSessionUserId();
+      const prevUserId = currentUser ? currentUser.id : '';
       currentUser = (currentUsers || []).find(function (u) {
         return u.id === sessionUid && u.approvalStatus === 'approved';
       }) || null;
@@ -1712,12 +2466,18 @@
         return;
       }
 
+      if (prevUserId !== currentUser.id) {
+        lobbySessionOpenedMs = Date.now();
+        initialOfflineQueueChecked = false;
+      }
+
       if (noSessionBox) noSessionBox.hidden = true;
       if (mainContent) mainContent.hidden = false;
 
       service.setUserOnline(currentUser);
       syncChatSessionContract(currentUser);
 
+      const hubUser = resolveCurrentHubUser();
       const perms = currentUser.permissions || {};
       const isPapai = currentUser.rank === 'General' || currentUser.profileKind === 'papai';
 
@@ -1727,6 +2487,14 @@
       if (rankBadgeEl) {
         rankBadgeEl.textContent = '★ ' + currentUser.rank;
         rankBadgeEl.className = 'rank-tag ' + getRankClass(currentUser.rank);
+      }
+      if (userTypeBadgeEl && hubUser) {
+        userTypeBadgeEl.hidden = false;
+        userTypeBadgeEl.textContent = formatHubUserTypeLabel(hubUser.tipoUsuario);
+        userTypeBadgeEl.className = getHubTypeBadgeClass(hubUser.tipoUsuario);
+      }
+      if (bioTextEl && hubUser) {
+        bioTextEl.textContent = hubUser.bio || 'Toque em "Editar recado" para contar quem você é!';
       }
 
       if (respBadgeEl) {
@@ -1757,6 +2525,12 @@
       renderApprovalsSection();
       renderQuickControls();
       syncLobbyMeetDisplay();
+      if (hubUser) {
+        renderEtapa1DynamicActions(hubUser);
+      }
+      renderFriendsAndSearchSection();
+      renderNotificationsBellAndModal();
+      evaluateIncomingInvites();
       renderDevModulesSection(
         service,
         currentConfig,
@@ -1769,6 +2543,185 @@
       );
       editProfileController.refresh();
       lobbyGalleryController.refresh();
+    }
+
+    if (btnEditBio && bioForm && bioViewEl) {
+      btnEditBio.addEventListener('click', function () {
+        const hubUser = resolveCurrentHubUser();
+        if (bioInput) bioInput.value = (hubUser && hubUser.bio) || '';
+        if (favGamesInput) {
+          favGamesInput.value =
+            hubUser && Array.isArray(hubUser.jogosFavoritos)
+              ? hubUser.jogosFavoritos.join(', ')
+              : 'Brawl Stars';
+        }
+        bioViewEl.hidden = true;
+        bioForm.hidden = false;
+        if (bioInput) bioInput.focus();
+      });
+    }
+
+    if (btnCancelBio && bioForm && bioViewEl) {
+      btnCancelBio.addEventListener('click', function () {
+        bioForm.hidden = true;
+        bioViewEl.hidden = false;
+      });
+    }
+
+    if (bioForm && bioViewEl) {
+      bioForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (!currentUser) return;
+        const bioVal = (bioInput ? bioInput.value : '').trim();
+        const gamesRaw = (favGamesInput ? favGamesInput.value : '').trim();
+        const gamesArr = gamesRaw
+          ? gamesRaw.split(',').map(function (g) { return g.trim(); }).filter(Boolean).slice(0, 6)
+          : ['Brawl Stars'];
+        await service.updateHubUserProfile(currentUser.id, {
+          bio: bioVal,
+          jogosFavoritos: gamesArr,
+        });
+        bioForm.hidden = true;
+        bioViewEl.hidden = false;
+        showToast('Recado "Quem sou eu" atualizado!', 'success');
+      });
+    }
+
+    if (friendSearchInput) {
+      friendSearchInput.addEventListener('input', function () {
+        renderFriendsAndSearchSection();
+      });
+    }
+
+    if (bellBtn && notificationsModal) {
+      bellBtn.addEventListener('click', function () {
+        showAllNotifications = false;
+        renderNotificationsBellAndModal();
+        notificationsModal.hidden = false;
+      });
+    }
+
+    if (btnCloseNotifModal && notificationsModal) {
+      btnCloseNotifModal.addEventListener('click', function () {
+        notificationsModal.hidden = true;
+      });
+    }
+
+    if (btnDoneNotifModal && notificationsModal) {
+      btnDoneNotifModal.addEventListener('click', function () {
+        notificationsModal.hidden = true;
+      });
+    }
+
+    if (notificationsModal) {
+      notificationsModal.addEventListener('click', function (event) {
+        if (event.target === notificationsModal) notificationsModal.hidden = true;
+      });
+    }
+
+    if (btnShowAllNotifs) {
+      btnShowAllNotifs.addEventListener('click', function () {
+        showAllNotifications = true;
+        renderNotificationsBellAndModal();
+      });
+    }
+
+    if (btnMarkAllNotifsRead) {
+      btnMarkAllNotifsRead.addEventListener('click', async function () {
+        if (!currentUser) return;
+        await service.markAllHubNotificationsRead(currentUser.id);
+        showToast('Notificações marcadas como lidas.', 'success');
+      });
+    }
+
+    if (btnClosePublicProfile) {
+      btnClosePublicProfile.addEventListener('click', closePublicProfileModal);
+    }
+    if (btnClosePublicProfileFooter) {
+      btnClosePublicProfileFooter.addEventListener('click', closePublicProfileModal);
+    }
+    if (publicProfileModal) {
+      publicProfileModal.addEventListener('click', function (event) {
+        if (event.target === publicProfileModal) closePublicProfileModal();
+      });
+    }
+
+    if (btnPublicFriendAction) {
+      btnPublicFriendAction.addEventListener('click', async function () {
+        if (!currentUser || !selectedPublicUserId) return;
+        const target = (currentHubUsers || []).find(function (hu) { return hu.id === selectedPublicUserId; });
+        if (!target) return;
+        const rel = service.getFriendshipRelation(currentFriendships, currentUser.id, target.id);
+        if (rel && rel.status === 'pendente' && rel.solicitanteId !== currentUser.id) {
+          const pendingNotif = (currentNotifications || []).find(function (n) {
+            return n && n.destinatarioId === currentUser.id && n.remetenteId === target.id && n.status === 'pendente';
+          });
+          if (pendingNotif) {
+            reopenInvitePopupAfterPublicProfile = false;
+            closePublicProfileModal();
+            showInvitePopup(pendingNotif, false, false, 1);
+            return;
+          }
+        }
+        try {
+          await service.sendFriendRequest(resolveCurrentHubUser(), target);
+          showToast('Pedido de amizade enviado para ' + target.nome + '!', 'success');
+          openPublicProfileModal(target.id);
+        } catch (err) {
+          showToast((err && err.message) || 'Não foi possível enviar o convite.', 'error');
+        }
+      });
+    }
+
+    if (btnInviteSenderProfile) {
+      btnInviteSenderProfile.addEventListener('click', function () {
+        if (activeInvitePopupNotif && activeInvitePopupNotif.remetenteId) {
+          openPublicProfileModal(activeInvitePopupNotif.remetenteId);
+        }
+      });
+    }
+
+    if (btnInviteAccept) {
+      btnInviteAccept.addEventListener('click', async function () {
+        if (!activeInvitePopupNotif) return;
+        const notif = activeInvitePopupNotif;
+        activeInvitePopupNotif = null;
+        if (invitePopupModal) invitePopupModal.hidden = true;
+        try {
+          await service.respondToHubInvite(notif, true, resolveCurrentHubUser());
+          showToast('Convite aceito! Vocês agora são amigos no QG!', 'success');
+          evaluateIncomingInvites();
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao confirmar convite.', 'error');
+        }
+      });
+    }
+
+    if (btnInviteReject) {
+      btnInviteReject.addEventListener('click', async function () {
+        if (!activeInvitePopupNotif) return;
+        const notif = activeInvitePopupNotif;
+        activeInvitePopupNotif = null;
+        if (invitePopupModal) invitePopupModal.hidden = true;
+        try {
+          await service.respondToHubInvite(notif, false, resolveCurrentHubUser());
+          showToast('Convite recusado.', 'success');
+          evaluateIncomingInvites();
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao recusar convite.', 'error');
+        }
+      });
+    }
+
+    if (btnInviteLater) {
+      btnInviteLater.addEventListener('click', function () {
+        if (activeInvitePopupNotif) {
+          dismissedInviteIds.add(activeInvitePopupNotif.id);
+        }
+        activeInvitePopupNotif = null;
+        if (invitePopupModal) invitePopupModal.hidden = true;
+        evaluateIncomingInvites();
+      });
     }
 
     if (quickMissionForm) {
@@ -1823,6 +2776,46 @@
     service.subscribeToUsers(function (users) {
       currentUsers = users || [];
       renderLobbyUser();
+    });
+
+    service.subscribeToHubUsers(function (hubUsers) {
+      currentHubUsers = hubUsers || [];
+      const hubUser = resolveCurrentHubUser();
+      if (hubUser) {
+        if (userTypeBadgeEl) {
+          userTypeBadgeEl.hidden = false;
+          userTypeBadgeEl.textContent = formatHubUserTypeLabel(hubUser.tipoUsuario);
+          userTypeBadgeEl.className = getHubTypeBadgeClass(hubUser.tipoUsuario);
+        }
+        if (bioTextEl) {
+          bioTextEl.textContent = hubUser.bio || 'Toque em "Editar recado" para contar quem você é!';
+        }
+        renderEtapa1DynamicActions(hubUser);
+      }
+      renderFriendsAndSearchSection();
+      if (selectedPublicUserId && publicProfileModal && !publicProfileModal.hidden) {
+        openPublicProfileModal(selectedPublicUserId);
+      }
+    });
+
+    service.subscribeToHubFriendships(function (friendships) {
+      currentFriendships = friendships || [];
+      renderFriendsAndSearchSection();
+      if (selectedPublicUserId && publicProfileModal && !publicProfileModal.hidden) {
+        openPublicProfileModal(selectedPublicUserId);
+      }
+    });
+
+    service.subscribeToHubNotifications(function (notifs) {
+      currentNotifications = notifs || [];
+      hubNotificationsHydrated = true;
+      renderNotificationsBellAndModal();
+      evaluateIncomingInvites();
+    });
+
+    service.subscribeToPresence(function (list) {
+      currentPresenceList = Array.isArray(list) ? list : [];
+      renderFriendsAndSearchSection();
     });
 
     service.subscribeToDefaultGallery(function (photos) {
@@ -3066,11 +4059,24 @@
           (user.brawlPassword ? ' · ⭐ ' + (isPassVisible ? user.brawlPassword : '••••') : '');
 
         const badgesWrap = document.createElement('div');
+        badgesWrap.style.display = 'flex';
+        badgesWrap.style.flexWrap = 'wrap';
+        badgesWrap.style.alignItems = 'center';
+        badgesWrap.style.gap = '6px';
+        badgesWrap.style.marginTop = '4px';
+
         const rankSpan = document.createElement('span');
         rankSpan.className = 'rank-tag ' + getRankClass(user.rank);
-        rankSpan.style.marginTop = '4px';
         rankSpan.textContent = '★ ' + user.rank;
         badgesWrap.appendChild(rankSpan);
+
+        if (typeof service.inferHubUserType === 'function') {
+          const hubTipo = service.inferHubUserType(user);
+          const typeSpan = document.createElement('span');
+          typeSpan.className = getHubTypeBadgeClass(hubTipo);
+          typeSpan.textContent = formatHubUserTypeLabel(hubTipo);
+          badgesWrap.appendChild(typeSpan);
+        }
 
         if (user.isResponsible && user.responsibleFor) {
           const respSpan = document.createElement('span');
@@ -5245,7 +6251,7 @@
       (document.body && document.body.getAttribute('data-version-label')) ||
       (service.getLatestVersionLabel && service.getLatestVersionLabel()) ||
       service.buildVersion ||
-      'dev 3.6.2';
+      'dev 3.6.3';
     const currentVersionSlug = currentVersionLabel.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.-]/g, '');
     const currentVersionFileTag = currentVersionLabel.toLowerCase().replace(/\s+/g, '_');
 
@@ -5293,6 +6299,7 @@
           'etapa_3_partida_placeholder',
           'etapa_4_integracao_jogos',
           'dev_3_0',
+          'dev3_6_3_etapa1',
           'dev3_6_2_plano_acao',
           'dev3_6_1_nav_export',
           'dev3_6_firestore_connection',
@@ -5418,10 +6425,16 @@
       return [
         {
           key: 'dev_3_0',
-          title: currentVersionLabel + ' — Plano de Ação na Validação, Navegação Admin & Base dev 3.x',
-          subtitle: 'Entrega atual no topo · Plano de Ação em sanfonas antes das versões, sem botão flutuante e exportação .MD/.TXT',
-          note: 'Atualização dev 3.6.2: adicionada a seção "Plano de Ação para o Próximo Passo" (Etapas 1 a 4) logo antes das versões na validacao.html mantendo o mesmo padrão visual/checkboxes e preservando integralmente MVP.1, dev 3.1 a 3.6.1, Versão 2.0 e Versão 1.0 congelada.',
+          title: currentVersionLabel + ' — Etapa 1: Lobby do Perfil, Sininho, Amizades & Base dev 3.x',
+          subtitle: 'Entrega atual no topo · Lobby com bio editável, sininho em modal, perfil público, convites e base de perfis',
+          note: 'Atualização dev 3.6.3 (Etapa 1): implementado o Lobby do Perfil (bio "Quem sou eu", badge de tipo de perfil e atalhos dinâmicos por permissão), Sininho de Notificações em modal (limite 10 + "Exibir todas"), Lista de Amigos + Busca, camadinha de Perfil Público, Popup estilo Brawl Stars (som discreto online / camada imediata ao logar offline) e coleção hub_usuarios com os perfis base (master, filho, familia, brawl, comum), mantendo papai.html, validacao.html e Versão 1.0 congelada intactos.',
           subGroups: [
+            {
+              key: 'dev3_6_3_etapa1',
+              title: 'Módulo 3.6.3 — Etapa 1: Lobby do Perfil, Sininho, Amizades & Convites',
+              subtitle: 'hub_usuarios, hub_amizades, hub_notificacoes, bio editável, modal do sininho, perfil público e som Web Audio',
+              note: '',
+            },
             {
               key: 'dev3_6_2_plano_acao',
               title: 'Módulo 3.6.2 — Plano de Ação para o Próximo Passo & Versionamento dev 3.6.2',

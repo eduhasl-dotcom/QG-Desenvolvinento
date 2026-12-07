@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Validação dev 3.6.2 — QG do Papai</title>
+    <title>Validação dev 3.6.3 — QG do Papai</title>
     <meta
       name="description"
       content="Checklist modular em sanfonas independentes por área funcional, plano de ação por etapas, auditoria técnica do programador, ideias futuras e exportação completa em .MD/.TXT do QG do Papai."
@@ -15,10 +15,10 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.2" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.6.2"></script>
-    <script src="core/js/firebase-service.js?v=dev3.6.2" defer></script>
-    <script src="core/js/app.js?v=dev3.6.2" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.3" />
+    <script type="module" src="core/js/firebase-config.js?v=dev3.6.3"></script>
+    <script src="core/js/firebase-service.js?v=dev3.6.3" defer></script>
+    <script src="core/js/app.js?v=dev3.6.3" defer></script>
   </head>
   <body data-page="validation">
     <main class="page-shell">
@@ -30,7 +30,7 @@
           </svg>
           Voltar para Admin (Papai)
         </a>
-        <h1 class="inner-topbar__title">Validação · dev 3.6.2</h1>
+        <h1 class="inner-topbar__title">Validação · dev 3.6.3</h1>
         <img
           src="assets/imagens/logo-vertical.png"
           alt="QG do Papai"
@@ -81,7 +81,7 @@
         aria-label="Plano de Ação para o Próximo Passo"
       ></section>
 
-      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.6.2 no topo, MVP.1, Versão 2.0 e Versão 1.0 congelada) -->
+      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.6.3 no topo, MVP.1, Versão 2.0 e Versão 1.0 congelada) -->
       <section
         id="qa-accordion-container"
         class="qa-accordion-stack"
@@ -134,7 +134,7 @@
             <div>
               <h2 class="qa-version-header__title">Auditoria do Programador (AI Studio)</h2>
               <p class="qa-version-header__sub">
-                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 07/12/2026 (dev 3.6.2)
+                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 07/12/2026 (dev 3.6.3)
               </p>
             </div>
             <div class="qa-version-header__right">
@@ -166,9 +166,21 @@
               <!-- 1. Implementado e funcionando -->
               <section class="qa-audit-card qa-audit-card--ok" aria-labelledby="audit-ok-title">
                 <h3 id="audit-ok-title" class="qa-audit-card__title">
-                  1. O que já está implementado e funcionando no código (dev 3.6.2)
+                  1. O que já está implementado e funcionando no código (dev 3.6.3)
                 </h3>
                 <ul class="qa-audit-list">
+                  <li>
+                    <strong>Etapa 1 — Lobby do Perfil, Sininho, Amigos, Perfil Público e Base de Perfis (dev 3.6.3):</strong>
+                    coleções <code>hub_usuarios</code>, <code>hub_amizades</code> e
+                    <code>hub_notificacoes</code> com regras em <code>firestore.rules</code>; base mínima
+                    dos 5 tipos de perfil (<code>master</code>, <code>filho</code>, <code>familia</code>,
+                    <code>brawl</code>, <code>comum</code>) e matriz de <code>permissoes</code> gerando
+                    atalhos dinâmicos no <code>lobby.html</code>; texto editável <em>"Quem sou eu"</em> e
+                    jogos favoritos; Sininho com modal em camada (limite de 10 itens + <em>"Exibir todas"</em>);
+                    lista de amigos confirmados, busca para convite, Perfil Público leve em camada e
+                    notificação em tempo real estilo Brawl Stars (toque via Web Audio API se online e
+                    exibição automática ao logar se recebida offline).
+                  </li>
                   <li>
                     <strong>Plano de Ação para o Próximo Passo na Validação (dev 3.6.2):</strong>
                     inclusão da camada <em>Plano de Ação para o Próximo Passo</em> logo antes das
@@ -364,6 +376,16 @@
                 jogos quando o Papai estiver online) e ações rápidas de moderação para manter o
                 ambiente seguro.
               </p>
+              <p>
+                <strong>Hierarquia Completa de Perfis, Privacidade e Supervisão Master (<code>papai.html</code>):</strong>
+                Evoluir os 5 tipos de usuários (<code>master</code> único do Papai, <code>filho</code>,
+                <code>familia</code> com vínculo de parentesco marcado pelo admin como
+                mãe/tio/irmão/primo, <code>brawl</code> para jogadores de Brawl Stars e
+                <code>comum</code>), incluindo opção de perfil público ou privado para os usuários —
+                garantindo que o Administrador Master (<code>papai.html</code>) sempre tenha permissão
+                total para visualizar, moderar e alterar absolutamente qualquer perfil, mensagem ou
+                conteúdo (mesmo marcados como privados) para segurança das crianças.
+              </p>
             </div>
           </div>
         </article>
@@ -402,7 +424,7 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <span class="version-link version-link--static">dev 3.6.2</span>
+        <span class="version-link version-link--static">dev 3.6.3</span>
       </footer>
     </main>
 
