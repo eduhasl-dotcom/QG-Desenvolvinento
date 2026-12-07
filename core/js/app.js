@@ -1619,11 +1619,95 @@
     const btnInviteReject = document.getElementById('btn-invite-reject');
     const btnInviteLater = document.getElementById('btn-invite-later');
 
+    // Etapa 2: Meus Chats / Salas, Criação, Conversa em Tempo Real & Convites de Sala
+    const chatsSection = document.getElementById('lobby-chats-section');
+    const chatsSubtitleEl = document.getElementById('lobby-chats-subtitle');
+    const btnOpenCreateRoom = document.getElementById('btn-lobby-open-create-room');
+    const btnCloseChats = document.getElementById('btn-lobby-close-chats');
+    const createRoomForm = document.getElementById('lobby-create-room-form');
+    const newRoomNameInput = document.getElementById('lobby-new-room-name');
+    const newRoomTypeSelect = document.getElementById('lobby-new-room-type');
+    const newRoomTypeHint = document.getElementById('lobby-new-room-type-hint');
+    const newRoomDurationWrap = document.getElementById('lobby-new-room-duration-wrap');
+    const newRoomDurationSelect = document.getElementById('lobby-new-room-duration');
+    const newRoomPrivateCheck = document.getElementById('lobby-new-room-private');
+    const newRoomFriendFilter = document.getElementById('lobby-new-room-friend-filter');
+    const newRoomNonFriendAlert = document.getElementById('lobby-new-room-nonfriend-alert');
+    const newRoomNonFriendText = document.getElementById('lobby-new-room-nonfriend-text');
+    const btnJumpToFriendsFromRoom = document.getElementById('btn-jump-to-friends-from-room');
+    const newRoomFriendsList = document.getElementById('lobby-new-room-friends-list');
+    const btnCancelCreateRoom = document.getElementById('btn-lobby-cancel-room');
+    const myRoomsListEl = document.getElementById('lobby-my-rooms-list');
+
+    const chatRoomModal = document.getElementById('lobby-chat-room-modal');
+    const chatModalBadges = document.getElementById('lobby-chat-modal-badges');
+    const chatModalTitle = document.getElementById('lobby-chat-modal-title');
+    const chatModalMeta = document.getElementById('lobby-chat-modal-meta');
+    const btnChatModalInvite = document.getElementById('btn-chat-modal-invite');
+    const btnChatModalLeave = document.getElementById('btn-chat-modal-leave');
+    const btnChatModalCloseRoom = document.getElementById('btn-chat-modal-close-room');
+    const btnChatModalClose = document.getElementById('btn-chat-modal-close');
+    const chatModalMessages = document.getElementById('lobby-chat-modal-messages');
+    const chatModalForm = document.getElementById('lobby-chat-modal-form');
+    const chatModalInput = document.getElementById('lobby-chat-modal-input');
+
+    const roomInviteModal = document.getElementById('lobby-room-invite-modal');
+    const roomInviteSubtitle = document.getElementById('lobby-room-invite-subtitle');
+    const roomInviteSearch = document.getElementById('lobby-room-invite-search');
+    const roomInviteNonFriendAlert = document.getElementById('lobby-room-invite-nonfriend-alert');
+    const roomInviteNonFriendText = document.getElementById('lobby-room-invite-nonfriend-text');
+    const btnJumpToFriendsFromInvite = document.getElementById('btn-jump-to-friends-from-invite');
+    const roomInviteFriendsList = document.getElementById('lobby-room-invite-friends-list');
+    const btnCloseRoomInviteModal = document.getElementById('btn-close-room-invite-modal');
+    const btnDoneRoomInviteModal = document.getElementById('btn-done-room-invite-modal');
+
+    // Etapa 3: Configuração de Partida, Sala de Espera & Partidas Temporárias
+    const btnChatModalStartMatch = document.getElementById('btn-chat-modal-start-match');
+    const matchesSection = document.getElementById('lobby-matches-section');
+    const btnLobbyNewMatchShortcut = document.getElementById('btn-lobby-new-match-shortcut');
+    const lobbyMatchesListEl = document.getElementById('lobby-matches-list');
+
+    const matchConfigModal = document.getElementById('lobby-match-config-modal');
+    const matchModalHeading = document.getElementById('match-modal-heading');
+    const matchModalSubheading = document.getElementById('match-modal-subheading');
+    const btnCloseMatchConfigModal = document.getElementById('btn-close-match-config-modal');
+    const matchConfigView = document.getElementById('match-config-view');
+    const matchConfigForm = document.getElementById('lobby-match-config-form');
+    const matchConfigGameSelect = document.getElementById('match-config-game');
+    const matchConfigTitleInput = document.getElementById('match-config-title');
+    const matchConfigCategorySelect = document.getElementById('match-config-category');
+    const matchConfigRoundsSelect = document.getElementById('match-config-rounds');
+    const matchConfigTimeSelect = document.getElementById('match-config-time');
+    const matchFriendFilterInput = document.getElementById('match-friend-filter');
+    const matchNonFriendAlert = document.getElementById('match-nonfriend-alert');
+    const matchNonFriendText = document.getElementById('match-nonfriend-text');
+    const btnJumpToFriendsFromMatch = document.getElementById('btn-jump-to-friends-from-match');
+    const matchFriendsChecklist = document.getElementById('match-friends-checklist');
+    const btnCancelMatchConfig = document.getElementById('btn-cancel-match-config');
+
+    const matchWaitingView = document.getElementById('match-waiting-view');
+    const matchWaitingBadges = document.getElementById('match-waiting-badges');
+    const matchWaitingTitle = document.getElementById('match-waiting-title');
+    const matchWaitingMeta = document.getElementById('match-waiting-meta');
+    const matchWaitingParticipantsList = document.getElementById('match-waiting-participants-list');
+    const matchWaitingInviteMoreWrap = document.getElementById('match-waiting-invite-more-wrap');
+    const matchWaitingMoreFilter = document.getElementById('match-waiting-more-filter');
+    const matchWaitingNonFriendAlert = document.getElementById('match-waiting-nonfriend-alert');
+    const matchWaitingNonFriendText = document.getElementById('match-waiting-nonfriend-text');
+    const btnJumpToFriendsFromWait = document.getElementById('btn-jump-to-friends-from-wait');
+    const matchWaitingMoreList = document.getElementById('match-waiting-more-list');
+    const btnMatchStartNow = document.getElementById('btn-match-start-now');
+    const btnMatchEnterNow = document.getElementById('btn-match-enter-now');
+    const btnMatchEndNow = document.getElementById('btn-match-end-now');
+    const btnMatchWaitingClose = document.getElementById('btn-match-waiting-close');
+
     let currentUser = null;
     let currentUsers = [];
     let currentHubUsers = [];
     let currentFriendships = [];
     let currentNotifications = [];
+    let currentChatRooms = [];
+    let currentTempMatches = [];
     let currentPresenceList = [];
     let currentDefaultGallery = [];
     let currentConfig = null;
@@ -1631,11 +1715,18 @@
     let selectedPublicUserId = null;
     let reopenInvitePopupAfterPublicProfile = false;
     let activeInvitePopupNotif = null;
+    let activeChatModalRoomId = '';
+    let activeInviteModalRoomId = '';
+    let activeRoomMessagesUnsub = null;
+    let activeWaitingMatchId = '';
+    let matchOriginRoomId = '';
+    let matchOriginRoomName = '';
     let lobbySessionOpenedMs = Date.now();
     let initialOfflineQueueChecked = false;
     let hubNotificationsHydrated = false;
     const alertedInviteIds = new Set();
     const dismissedInviteIds = new Set();
+    const autoOpenedStartedMatches = new Set();
 
     const editProfileController = bindProfileEditLayer(
       service,
@@ -1855,24 +1946,978 @@
       container.textContent = (hubUser && hubUser.avatar) || '👤';
     }
 
+    function getConfirmedFriendHubUsers() {
+      if (!currentUser) return [];
+      const confirmed = service.getConfirmedFriendsFromList(currentFriendships, currentUser.id);
+      return confirmed
+        .map(function (fr) {
+          const usersArr = Array.isArray(fr.usuarios) ? fr.usuarios : [];
+          const friendId = usersArr.find(function (id) { return id !== currentUser.id; }) || '';
+          return (currentHubUsers || []).find(function (hu) { return hu.id === friendId; }) || null;
+        })
+        .filter(Boolean);
+    }
+
+    function getVisibleRoomsForLobby() {
+      if (!currentUser) return [];
+      const filtered = service.filterChatRoomsForUser(currentChatRooms, currentUser);
+      const mapById = new Map();
+      (filtered.activeRooms || []).concat(filtered.fixedRooms || []).forEach(function (room) {
+        if (room && room.id && room.status !== 'expired' && room.status !== 'ended') {
+          mapById.set(room.id, room);
+        }
+      });
+      return Array.from(mapById.values()).sort(function (a, b) {
+        const tA = Number(a.lastActivityAtMs || a.lastMessageAtMs || 0);
+        const tB = Number(b.lastActivityAtMs || b.lastMessageAtMs || 0);
+        if (tB !== tA) return tB - tA;
+        return (a.isFixed ? 0 : 1) - (b.isFixed ? 0 : 1);
+      });
+    }
+
+    function formatRoomActivityMeta(room) {
+      if (!room) return '';
+      const lastMs = Number(room.lastMessageAtMs || room.lastActivityAtMs || 0);
+      const diffMin = lastMs ? Math.max(0, Math.floor((Date.now() - lastMs) / 60000)) : 0;
+      const activityText = !lastMs
+        ? 'Criada agora'
+        : diffMin < 1
+        ? 'Ativa agora'
+        : diffMin < 60
+        ? 'Ativa há ' + diffMin + ' min'
+        : 'Ativa há ' + Math.floor(diffMin / 60) + 'h';
+      if (!room.isFixed && room.expiresAtMs) {
+        const remMin = Math.max(0, Math.ceil((Number(room.expiresAtMs) - Date.now()) / 60000));
+        const remText = remMin >= 60 ? Math.ceil(remMin / 60) + 'h' : remMin + ' min';
+        return activityText + ' · expira sem movimento em ' + remText;
+      }
+      return activityText;
+    }
+
+    function jumpToFriendsSearch(prefillTerm) {
+      if (createRoomForm) createRoomForm.hidden = true;
+      if (roomInviteModal) roomInviteModal.hidden = true;
+      if (friendsSection) {
+        friendsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      if (friendSearchInput) {
+        if (prefillTerm) {
+          friendSearchInput.value = prefillTerm;
+          renderFriendsAndSearchSection();
+        }
+        setTimeout(function () { friendSearchInput.focus(); }, 260);
+      }
+    }
+
+    function syncCreateRoomTypePermissions() {
+      if (!newRoomTypeSelect) return;
+      const hubUser = resolveCurrentHubUser();
+      const canTemp = service.canUserCreateRoomType(hubUser, 'temporaria');
+      const canFixed = service.canUserCreateRoomType(hubUser, 'fixa');
+      if (btnOpenCreateRoom) {
+        btnOpenCreateRoom.hidden = !(canTemp || canFixed);
+      }
+
+      const optTemp = newRoomTypeSelect.querySelector('option[value="temporaria"]');
+      const optFixed = newRoomTypeSelect.querySelector('option[value="fixa"]');
+      if (optTemp) optTemp.disabled = !canTemp;
+      if (optFixed) optFixed.disabled = !canFixed;
+
+      if (newRoomTypeSelect.value === 'fixa' && !canFixed && canTemp) {
+        newRoomTypeSelect.value = 'temporaria';
+      } else if (newRoomTypeSelect.value === 'temporaria' && !canTemp && canFixed) {
+        newRoomTypeSelect.value = 'fixa';
+      }
+
+      const isTemp = newRoomTypeSelect.value !== 'fixa';
+      if (newRoomDurationWrap) {
+        newRoomDurationWrap.hidden = !isTemp;
+      }
+      if (newRoomTypeHint) {
+        if (canFixed && canTemp) {
+          newRoomTypeHint.textContent = 'Seu perfil pode criar salas fixas e temporárias.';
+        } else if (canTemp) {
+          newRoomTypeHint.textContent =
+            'Seu perfil cria salas temporárias (salas fixas ficam restritas ao Papai/perfis autorizados).';
+        } else if (canFixed) {
+          newRoomTypeHint.textContent = 'Seu perfil pode criar salas fixas.';
+        } else {
+          newRoomTypeHint.textContent = 'Seu perfil participa apenas das salas em que for convidado.';
+        }
+      }
+    }
+
+    function renderCreateRoomFriendsPicker() {
+      if (!newRoomFriendsList || !currentUser) return;
+      const checkedIds = new Set(
+        Array.from(newRoomFriendsList.querySelectorAll('input[type="checkbox"]:checked')).map(function (el) {
+          return el.value;
+        })
+      );
+      const q = (newRoomFriendFilter ? newRoomFriendFilter.value : '').trim().toLowerCase();
+      const friends = getConfirmedFriendHubUsers();
+      const filteredFriends = friends.filter(function (fr) {
+        if (!q) return true;
+        return (
+          String(fr.nome || '').toLowerCase().indexOf(q) !== -1 ||
+          String(fr.username || '').toLowerCase().indexOf(q) !== -1
+        );
+      });
+
+      if (newRoomNonFriendAlert) {
+        const nonFriendMatch =
+          q.length >= 2
+            ? (currentHubUsers || []).find(function (hu) {
+                if (!hu || hu.id === currentUser.id) return false;
+                const isFriend = friends.some(function (f) { return f.id === hu.id; });
+                if (isFriend) return false;
+                return (
+                  String(hu.nome || '').toLowerCase().indexOf(q) !== -1 ||
+                  String(hu.username || '').toLowerCase().indexOf(q) !== -1
+                );
+              })
+            : null;
+        newRoomNonFriendAlert.hidden = !nonFriendMatch;
+        if (nonFriendMatch && newRoomNonFriendText) {
+          newRoomNonFriendText.textContent =
+            nonFriendMatch.nome +
+            ' ainda não é seu amigo. Envie primeiro uma solicitação de amizade para poder convidá-lo(a) para uma sala.';
+        }
+      }
+
+      newRoomFriendsList.innerHTML = '';
+      if (friends.length === 0) {
+        newRoomFriendsList.innerHTML =
+          '<p class="hub-empty-note">Você ainda não tem amigos confirmados. Crie a sala agora ou adicione amigos na lista abaixo.</p>';
+        return;
+      }
+      if (filteredFriends.length === 0) {
+        newRoomFriendsList.innerHTML =
+          '<p class="hub-empty-note">Nenhum amigo confirmado encontrado com esse filtro.</p>';
+        return;
+      }
+
+      filteredFriends.forEach(function (friend) {
+        const lbl = document.createElement('label');
+        lbl.className = 'hub-friend-check-item';
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.value = friend.id;
+        chk.checked = checkedIds.has(friend.id);
+        const span = document.createElement('span');
+        span.textContent = friend.nome + ' (@' + friend.username + ')';
+        lbl.appendChild(chk);
+        lbl.appendChild(span);
+        newRoomFriendsList.appendChild(lbl);
+      });
+    }
+
+    function renderMyChatsRooms() {
+      if (!myRoomsListEl || !currentUser) return;
+      const rooms = getVisibleRoomsForLobby();
+      const hubUser = resolveCurrentHubUser();
+      const isMaster = Boolean(
+        (hubUser && ((hubUser.permissoes && hubUser.permissoes.acessoTotalMaster) || hubUser.tipoUsuario === 'master')) ||
+          currentUser.rank === 'General' ||
+          currentUser.profileKind === 'papai'
+      );
+
+      syncCreateRoomTypePermissions();
+      if (chatsSubtitleEl) {
+        chatsSubtitleEl.textContent =
+          rooms.length + ' sala(s) disponível(is) para você · salas fixas e temporárias em tempo real';
+      }
+
+      myRoomsListEl.innerHTML = '';
+      if (rooms.length === 0) {
+        myRoomsListEl.innerHTML =
+          '<p class="hub-empty-note">Nenhuma sala disponível no momento. Crie uma nova sala ou aguarde um convite de amigo!</p>';
+        return;
+      }
+
+      rooms.forEach(function (room) {
+        const card = document.createElement('article');
+        card.className = 'hub-room-card';
+
+        const top = document.createElement('div');
+        top.className = 'hub-room-card__top';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'hub-room-card__title-wrap';
+
+        const badges = document.createElement('div');
+        badges.className = 'hub-room-card__badges';
+        badges.innerHTML =
+          '<span class="hub-room-badge ' +
+          (room.isFixed ? 'hub-room-badge--fixed' : 'hub-room-badge--temp') +
+          '">' +
+          (room.isFixed ? '📌 Fixa' : '⏳ Temporária') +
+          '</span>' +
+          (room.isPrivate ? '<span class="hub-room-badge hub-room-badge--private">🔒 Privada</span>' : '');
+
+        const titleEl = document.createElement('h4');
+        titleEl.className = 'hub-room-card__name';
+        titleEl.textContent = room.displayTitle || room.defaultName || 'Sala de Chat';
+
+        const participantsCount = room.isSystemDefault
+          ? Math.max((room.participants || []).length, 2)
+          : Math.max((room.participants || []).length, 1);
+
+        const metaEl = document.createElement('div');
+        metaEl.className = 'hub-room-card__meta';
+        metaEl.textContent =
+          participantsCount + ' participante(s) · ' + formatRoomActivityMeta(room);
+
+        titleWrap.appendChild(badges);
+        titleWrap.appendChild(titleEl);
+        titleWrap.appendChild(metaEl);
+        top.appendChild(titleWrap);
+        card.appendChild(top);
+
+        if (room.lastMessageText) {
+          const previewEl = document.createElement('p');
+          previewEl.className = 'hub-room-card__preview';
+          previewEl.textContent =
+            (room.lastMessageSenderName ? room.lastMessageSenderName + ': ' : '') +
+            room.lastMessageText;
+          card.appendChild(previewEl);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'hub-room-card__actions';
+
+        const enterBtn = document.createElement('button');
+        enterBtn.type = 'button';
+        enterBtn.className = 'btn btn--primary btn--sm tactile';
+        enterBtn.textContent = '💬 Entrar na sala';
+        enterBtn.addEventListener('click', function () {
+          openHubChatRoomModal(room.id);
+        });
+        actions.appendChild(enterBtn);
+
+        if (!room.isSystemDefault || isMaster) {
+          const invBtn = document.createElement('button');
+          invBtn.type = 'button';
+          invBtn.className = 'btn btn--secondary btn--sm tactile';
+          invBtn.textContent = '+ Convidar amigo';
+          invBtn.addEventListener('click', function () {
+            openRoomInviteModal(room.id);
+          });
+          actions.appendChild(invBtn);
+        }
+
+        if (!room.isSystemDefault && (room.participants || []).indexOf(currentUser.id) !== -1) {
+          const leaveBtn = document.createElement('button');
+          leaveBtn.type = 'button';
+          leaveBtn.className = 'btn btn--secondary btn--sm tactile';
+          leaveBtn.textContent = 'Sair';
+          leaveBtn.addEventListener('click', async function () {
+            try {
+              await service.leaveHubChatRoom(room.id, currentUser.id);
+              showToast('Você saiu da sala "' + (room.defaultName || 'Chat') + '".', 'success');
+            } catch (err) {
+              showToast((err && err.message) || 'Erro ao sair da sala.', 'error');
+            }
+          });
+          actions.appendChild(leaveBtn);
+        }
+
+        if ((isMaster && !room.isSystemDefault) || (!room.isFixed && room.createdById === currentUser.id)) {
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className = 'btn btn--danger-outline btn--sm tactile';
+          closeBtn.textContent = 'Encerrar';
+          closeBtn.addEventListener('click', async function () {
+            try {
+              await service.closeHubChatRoom(room.id, resolveCurrentHubUser());
+              showToast('Sala encerrada.', 'success');
+            } catch (err) {
+              showToast((err && err.message) || 'Erro ao encerrar sala.', 'error');
+            }
+          });
+          actions.appendChild(closeBtn);
+        }
+
+        card.appendChild(actions);
+        myRoomsListEl.appendChild(card);
+      });
+    }
+
+    function renderChatModalHeaderAndState(room) {
+      if (!chatRoomModal || !currentUser) return;
+      if (!room) {
+        if (chatModalTitle) chatModalTitle.textContent = 'Sala encerrada';
+        if (chatModalMeta) chatModalMeta.textContent = 'Esta sala não está mais disponível.';
+        return;
+      }
+      const isClosed = room.status === 'expired' || room.status === 'ended';
+      const hubUser = resolveCurrentHubUser();
+      const isMaster = Boolean(
+        (hubUser && ((hubUser.permissoes && hubUser.permissoes.acessoTotalMaster) || hubUser.tipoUsuario === 'master')) ||
+          currentUser.rank === 'General' ||
+          currentUser.profileKind === 'papai'
+      );
+
+      if (chatModalBadges) {
+        chatModalBadges.innerHTML =
+          '<span class="hub-room-badge ' +
+          (room.isFixed ? 'hub-room-badge--fixed' : 'hub-room-badge--temp') +
+          '">' +
+          (room.isFixed ? '📌 Fixa' : '⏳ Temporária') +
+          '</span>' +
+          (room.isPrivate ? '<span class="hub-room-badge hub-room-badge--private">🔒 Privada</span>' : '') +
+          (isClosed ? '<span class="hub-room-badge hub-room-badge--closed">Encerrada</span>' : '');
+      }
+      if (chatModalTitle) {
+        chatModalTitle.textContent = room.displayTitle || room.defaultName || 'Sala de Chat';
+      }
+      const participantsCount = room.isSystemDefault
+        ? Math.max((room.participants || []).length, 2)
+        : Math.max((room.participants || []).length, 1);
+      if (chatModalMeta) {
+        chatModalMeta.textContent = isClosed
+          ? 'Sala encerrada ou expirada por inatividade'
+          : participantsCount + ' participante(s) · ' + formatRoomActivityMeta(room);
+      }
+
+      if (btnChatModalInvite) {
+        btnChatModalInvite.hidden = isClosed || (room.isSystemDefault && !isMaster);
+      }
+      if (btnChatModalLeave) {
+        btnChatModalLeave.hidden = isClosed || room.isSystemDefault;
+      }
+      if (btnChatModalCloseRoom) {
+        btnChatModalCloseRoom.hidden =
+          isClosed || !((isMaster && !room.isSystemDefault) || (!room.isFixed && room.createdById === currentUser.id));
+      }
+      if (chatModalInput) {
+        chatModalInput.disabled = isClosed;
+        chatModalInput.placeholder = isClosed
+          ? 'Esta sala foi encerrada.'
+          : 'Digite sua mensagem...';
+      }
+    }
+
+    function renderChatModalMessages(messages) {
+      if (!chatModalMessages || !currentUser) return;
+      const list = Array.isArray(messages) ? messages : [];
+      chatModalMessages.innerHTML = '';
+      if (list.length === 0) {
+        chatModalMessages.innerHTML =
+          '<p class="hub-empty-note">Nenhuma mensagem ainda. Diga oi para começar a conversa!</p>';
+        return;
+      }
+
+      list.forEach(function (msg) {
+        const isMine = msg.senderId === currentUser.id;
+        const row = document.createElement('div');
+        row.className = 'hub-chat-msg' + (isMine ? ' is-mine' : '');
+
+        const sender = document.createElement('span');
+        sender.className = 'hub-chat-msg__sender';
+        sender.textContent = isMine ? 'Você' : msg.senderName || 'Integrante';
+
+        const text = document.createElement('p');
+        text.className = 'hub-chat-msg__text';
+        text.textContent =
+          msg.text ||
+          (msg.sticker && msg.sticker.symbol ? msg.sticker.symbol + ' ' + (msg.sticker.label || '') : '') ||
+          msg.mediaLabel ||
+          'Mensagem';
+
+        const time = document.createElement('span');
+        time.className = 'hub-chat-msg__time';
+        const ts = Number(msg.createdAtMs) || Date.parse(msg.createdAt || '') || Date.now();
+        time.textContent = new Date(ts).toLocaleTimeString('pt-BR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+
+        row.appendChild(sender);
+        row.appendChild(text);
+        row.appendChild(time);
+        chatModalMessages.appendChild(row);
+      });
+
+      chatModalMessages.scrollTop = chatModalMessages.scrollHeight;
+    }
+
+    function closeHubChatRoomModal() {
+      const prevId = activeChatModalRoomId;
+      activeChatModalRoomId = '';
+      if (activeRoomMessagesUnsub) {
+        activeRoomMessagesUnsub();
+        activeRoomMessagesUnsub = null;
+      }
+      if (chatRoomModal) chatRoomModal.hidden = true;
+      if (prevId && currentUser) {
+        service.leaveChatRoom(prevId, currentUser.id);
+      }
+    }
+
+    async function openHubChatRoomModal(roomId) {
+      if (!chatRoomModal || !currentUser || !roomId) return;
+      if (activeRoomMessagesUnsub) {
+        activeRoomMessagesUnsub();
+        activeRoomMessagesUnsub = null;
+      }
+      const rooms = service.filterChatRoomsForUser(currentChatRooms, currentUser);
+      const all = (rooms.activeRooms || []).concat(rooms.fixedRooms || []).concat(rooms.expiredRooms || []);
+      const room = all.find(function (r) { return r.id === roomId; }) ||
+        (currentChatRooms || []).find(function (r) { return r.id === roomId; });
+      if (!room) {
+        showToast('Sala não encontrada.', 'error');
+        return;
+      }
+      activeChatModalRoomId = roomId;
+      renderChatModalHeaderAndState(room);
+      chatRoomModal.hidden = false;
+
+      if (room.status !== 'expired' && room.status !== 'ended') {
+        await service.enterChatRoom(roomId, currentUser);
+      }
+      activeRoomMessagesUnsub = service.subscribeToRoomMessages(roomId, renderChatModalMessages);
+      if (chatModalInput && !chatModalInput.disabled) {
+        setTimeout(function () { chatModalInput.focus(); }, 120);
+      }
+    }
+
+    function renderRoomInviteModalBody() {
+      if (!roomInviteFriendsList || !currentUser || !activeInviteModalRoomId) return;
+      const room = (currentChatRooms || []).find(function (r) { return r.id === activeInviteModalRoomId; });
+      if (!room) return;
+      if (roomInviteSubtitle) {
+        roomInviteSubtitle.textContent =
+          'Sala "' + (room.defaultName || 'Chat') + '" · somente amigos confirmados podem ser convidados';
+      }
+
+      const q = (roomInviteSearch ? roomInviteSearch.value : '').trim().toLowerCase();
+      const friends = getConfirmedFriendHubUsers();
+      const nonFriendMatch =
+        q.length >= 2
+          ? (currentHubUsers || []).find(function (hu) {
+              if (!hu || hu.id === currentUser.id) return false;
+              const isFriend = friends.some(function (f) { return f.id === hu.id; });
+              if (isFriend) return false;
+              return (
+                String(hu.nome || '').toLowerCase().indexOf(q) !== -1 ||
+                String(hu.username || '').toLowerCase().indexOf(q) !== -1
+              );
+            })
+          : null;
+
+      if (roomInviteNonFriendAlert) {
+        roomInviteNonFriendAlert.hidden = !nonFriendMatch;
+        if (nonFriendMatch && roomInviteNonFriendText) {
+          roomInviteNonFriendText.textContent =
+            nonFriendMatch.nome +
+            ' ainda não está na sua lista de amigos. Envie primeiro uma solicitação de amizade!';
+        }
+      }
+
+      const filtered = friends.filter(function (fr) {
+        if (!q) return true;
+        return (
+          String(fr.nome || '').toLowerCase().indexOf(q) !== -1 ||
+          String(fr.username || '').toLowerCase().indexOf(q) !== -1
+        );
+      });
+
+      roomInviteFriendsList.innerHTML = '';
+      if (friends.length === 0) {
+        roomInviteFriendsList.innerHTML =
+          '<p class="hub-empty-note">Você ainda não possui amigos confirmados para convidar.</p>';
+        return;
+      }
+      if (filtered.length === 0) {
+        roomInviteFriendsList.innerHTML =
+          '<p class="hub-empty-note">Nenhum amigo encontrado para esse filtro.</p>';
+        return;
+      }
+
+      const participants = Array.isArray(room.participants) ? room.participants : [];
+      const pendingRoomIds = Array.isArray(room.pendingInviteUserIds) ? room.pendingInviteUserIds : [];
+      filtered.forEach(function (friend) {
+        const row = document.createElement('div');
+        row.className = 'hub-search-row';
+
+        const info = document.createElement('div');
+        info.innerHTML =
+          '<strong>' + escapeHtml(friend.nome) + '</strong> ' +
+          '<span class="hub-modal-hint">@' + escapeHtml(friend.username) + '</span>';
+
+        const alreadyIn = participants.indexOf(friend.id) !== -1;
+        const pendingNotif = (currentNotifications || []).some(function (n) {
+          return (
+            n &&
+            (n.tipo === 'convite_sala' || n.tipo === 'chat') &&
+            n.salaId === room.id &&
+            n.destinatarioId === friend.id &&
+            n.status === 'pendente'
+          );
+        });
+        const isPending = pendingNotif || pendingRoomIds.indexOf(friend.id) !== -1;
+
+        if (alreadyIn) {
+          const tag = document.createElement('span');
+          tag.className = 'hub-modal-hint';
+          tag.textContent = '✅ Já participa';
+          row.appendChild(info);
+          row.appendChild(tag);
+        } else if (isPending) {
+          const tag = document.createElement('span');
+          tag.className = 'hub-modal-hint';
+          tag.textContent = '⏳ Convite enviado';
+          row.appendChild(info);
+          row.appendChild(tag);
+        } else {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn--primary btn--sm tactile';
+          btn.textContent = 'Convidar';
+          btn.addEventListener('click', async function () {
+            try {
+              await service.sendRoomInvite(room.id, resolveCurrentHubUser(), friend);
+              showToast('Convite enviado para ' + friend.nome + '!', 'success');
+              renderRoomInviteModalBody();
+            } catch (err) {
+              showToast((err && err.message) || 'Não foi possível enviar o convite.', 'error');
+            }
+          });
+          row.appendChild(info);
+          row.appendChild(btn);
+        }
+        roomInviteFriendsList.appendChild(row);
+      });
+    }
+
+    function openRoomInviteModal(roomId) {
+      if (!roomInviteModal || !roomId) return;
+      activeInviteModalRoomId = roomId;
+      if (roomInviteSearch) roomInviteSearch.value = '';
+      renderRoomInviteModalBody();
+      roomInviteModal.hidden = false;
+    }
+
+    function openTempMatchPageUrl(matchId) {
+      if (!matchId) return;
+      const url =
+        'partida-temporaria.html?match=' +
+        encodeURIComponent(matchId) +
+        (currentUser ? '&uid=' + encodeURIComponent(currentUser.id) : '');
+      global.location.href = url;
+    }
+
+    function renderMatchFriendsPicker() {
+      if (!matchFriendsChecklist || !currentUser) return;
+      const previouslyChecked = new Set(
+        Array.from(matchFriendsChecklist.querySelectorAll('input[type="checkbox"]:checked')).map(function (c) {
+          return c.value;
+        })
+      );
+      const q = (matchFriendFilterInput ? matchFriendFilterInput.value : '').trim().toLowerCase();
+      const friends = getConfirmedFriendHubUsers();
+
+      const nonFriendMatch =
+        q.length >= 2
+          ? (currentHubUsers || []).find(function (hu) {
+              if (!hu || hu.id === currentUser.id) return false;
+              const isFriend = friends.some(function (f) { return f.id === hu.id; });
+              if (isFriend) return false;
+              return (
+                String(hu.nome || '').toLowerCase().indexOf(q) !== -1 ||
+                String(hu.username || '').toLowerCase().indexOf(q) !== -1
+              );
+            })
+          : null;
+
+      if (matchNonFriendAlert) {
+        matchNonFriendAlert.hidden = !nonFriendMatch;
+        if (nonFriendMatch && matchNonFriendText) {
+          matchNonFriendText.textContent =
+            'Você só pode convidar para a partida quem já está na sua lista de amigos. Envie primeiro um pedido de amizade para ' +
+            nonFriendMatch.nome +
+            '.';
+        }
+      }
+
+      const filtered = friends.filter(function (fr) {
+        if (!q) return true;
+        return (
+          String(fr.nome || '').toLowerCase().indexOf(q) !== -1 ||
+          String(fr.username || '').toLowerCase().indexOf(q) !== -1
+        );
+      });
+
+      matchFriendsChecklist.innerHTML = '';
+      if (friends.length === 0) {
+        matchFriendsChecklist.innerHTML =
+          '<p class="hub-empty-note">Você ainda não tem amigos confirmados na lista. Adicione um amigo abaixo para convidar para partidas!</p>';
+        return;
+      }
+      if (filtered.length === 0) {
+        matchFriendsChecklist.innerHTML =
+          '<p class="hub-empty-note">Nenhum amigo encontrado para esse filtro.</p>';
+        return;
+      }
+
+      filtered.forEach(function (friend) {
+        const lbl = document.createElement('label');
+        lbl.className = 'perm-check';
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.value = friend.id;
+        chk.checked = previouslyChecked.has(friend.id);
+        const span = document.createElement('span');
+        span.textContent = friend.nome + ' (@' + friend.username + ')';
+        lbl.appendChild(chk);
+        lbl.appendChild(span);
+        matchFriendsChecklist.appendChild(lbl);
+      });
+    }
+
+    function openMatchConfigModal(originRoom) {
+      if (!matchConfigModal || !currentUser) return;
+      activeWaitingMatchId = '';
+      matchOriginRoomId = originRoom && originRoom.id ? originRoom.id : '';
+      matchOriginRoomName = originRoom && originRoom.defaultName ? originRoom.defaultName : '';
+
+      if (matchConfigForm) matchConfigForm.reset();
+      if (matchConfigGameSelect) matchConfigGameSelect.value = 'quem_sou_eu';
+      if (matchConfigTitleInput) {
+        matchConfigTitleInput.value = matchOriginRoomName
+          ? 'Quem Sou Eu · ' + matchOriginRoomName
+          : 'Quem Sou Eu do QG';
+      }
+      if (matchFriendFilterInput) matchFriendFilterInput.value = '';
+      if (matchNonFriendAlert) matchNonFriendAlert.hidden = true;
+      if (matchModalHeading) matchModalHeading.textContent = '🎮 Configurar Partida';
+      if (matchModalSubheading) {
+        matchModalSubheading.textContent = matchOriginRoomName
+          ? 'Partida iniciada a partir da sala "' + matchOriginRoomName + '"'
+          : 'Escolha o jogo, ajuste as regras e convide amigos da sua lista';
+      }
+      if (matchConfigView) matchConfigView.hidden = false;
+      if (matchWaitingView) matchWaitingView.hidden = true;
+      renderMatchFriendsPicker();
+      matchConfigModal.hidden = false;
+    }
+
+    function renderWaitingMoreFriends(match) {
+      if (!matchWaitingInviteMoreWrap || !matchWaitingMoreList || !currentUser || !match) return;
+      const hubUser = resolveCurrentHubUser();
+      const isMaster = Boolean(
+        (hubUser && ((hubUser.permissoes && hubUser.permissoes.acessoTotalMaster) || hubUser.tipoUsuario === 'master')) ||
+          currentUser.rank === 'General' ||
+          currentUser.profileKind === 'papai'
+      );
+      const canInviteMore = match.status !== 'encerrada' && (match.criadorId === currentUser.id || isMaster);
+      matchWaitingInviteMoreWrap.hidden = !canInviteMore;
+      if (!canInviteMore) return;
+
+      const q = (matchWaitingMoreFilter ? matchWaitingMoreFilter.value : '').trim().toLowerCase();
+      const friends = getConfirmedFriendHubUsers();
+      const nonFriendMatch =
+        q.length >= 2
+          ? (currentHubUsers || []).find(function (hu) {
+              if (!hu || hu.id === currentUser.id) return false;
+              const isFriend = friends.some(function (f) { return f.id === hu.id; });
+              if (isFriend) return false;
+              return (
+                String(hu.nome || '').toLowerCase().indexOf(q) !== -1 ||
+                String(hu.username || '').toLowerCase().indexOf(q) !== -1
+              );
+            })
+          : null;
+
+      if (matchWaitingNonFriendAlert) {
+        matchWaitingNonFriendAlert.hidden = !nonFriendMatch;
+        if (nonFriendMatch && matchWaitingNonFriendText) {
+          matchWaitingNonFriendText.textContent =
+            nonFriendMatch.nome +
+            ' ainda não é seu amigo. Envie primeiro um pedido de amizade para convidá-lo.';
+        }
+      }
+
+      const available = friends.filter(function (fr) {
+        const alreadyInvited =
+          (match.convidadosIds || []).indexOf(fr.id) !== -1 ||
+          (match.confirmadosIds || []).indexOf(fr.id) !== -1;
+        if (alreadyInvited) return false;
+        if (!q) return true;
+        return (
+          String(fr.nome || '').toLowerCase().indexOf(q) !== -1 ||
+          String(fr.username || '').toLowerCase().indexOf(q) !== -1
+        );
+      });
+
+      matchWaitingMoreList.innerHTML = '';
+      if (available.length === 0) {
+        matchWaitingMoreList.innerHTML =
+          '<p class="hub-empty-note">Todos os amigos da sua lista já foram convidados ou não há correspondência.</p>';
+        return;
+      }
+
+      available.forEach(function (friend) {
+        const row = document.createElement('div');
+        row.className = 'hub-search-row';
+        const info = document.createElement('div');
+        info.innerHTML =
+          '<strong>' + escapeHtml(friend.nome) + '</strong> ' +
+          '<span class="hub-modal-hint">@' + escapeHtml(friend.username) + '</span>';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn--primary btn--sm tactile';
+        btn.textContent = '+ Convidar';
+        btn.addEventListener('click', async function () {
+          try {
+            await service.inviteFriendToTempMatch(match.id, resolveCurrentHubUser(), friend);
+            showToast('Convite de partida enviado para ' + friend.nome + '!', 'success');
+          } catch (err) {
+            showToast((err && err.message) || 'Não foi possível convidar.', 'error');
+          }
+        });
+        row.appendChild(info);
+        row.appendChild(btn);
+        matchWaitingMoreList.appendChild(row);
+      });
+    }
+
+    function renderMatchWaitingView(match) {
+      if (!matchConfigModal || !matchWaitingView || !match || !currentUser) return;
+      const hubUser = resolveCurrentHubUser();
+      const isMaster = Boolean(
+        (hubUser && ((hubUser.permissoes && hubUser.permissoes.acessoTotalMaster) || hubUser.tipoUsuario === 'master')) ||
+          currentUser.rank === 'General' ||
+          currentUser.profileKind === 'papai'
+      );
+      const isCreator = match.criadorId === currentUser.id;
+      const isStarted = match.status === 'em_andamento';
+
+      if (matchModalHeading) matchModalHeading.textContent = '⏳ Sala de Espera da Partida';
+      if (matchModalSubheading) {
+        matchModalSubheading.textContent = isStarted
+          ? 'Partida iniciada! Entre no espaço temporário abaixo.'
+          : 'Acompanhe em tempo real quem já confirmou o convite.';
+      }
+      if (matchWaitingBadges) {
+        matchWaitingBadges.innerHTML =
+          '<span class="hub-room-badge hub-room-badge--fixed">🎮 ' + escapeHtml(match.jogoLabel || 'Quem Sou Eu') + '</span>' +
+          '<span class="hub-room-badge hub-room-badge--temp">' +
+          (isStarted ? '🟢 Em andamento' : '⏳ Aguardando início') +
+          '</span>' +
+          '<span class="hub-room-badge hub-room-badge--private">' + escapeHtml(match.categoria || 'Misto') + '</span>';
+      }
+      if (matchWaitingTitle) matchWaitingTitle.textContent = match.titulo || 'Partida no QG';
+      if (matchWaitingMeta) {
+        matchWaitingMeta.textContent =
+          'Anfitrião: ' + (match.criadorNome || 'Integrante') +
+          ' · ' + (match.rodadas || 5) + ' rodadas · ' + (match.tempoSegundos || 90) + 's/rodada';
+      }
+
+      if (matchWaitingParticipantsList) {
+        matchWaitingParticipantsList.innerHTML = '';
+        const allIds = Array.from(
+          new Set([match.criadorId].concat(match.confirmadosIds || []).concat(match.convidadosIds || []))
+        ).filter(Boolean);
+
+        allIds.forEach(function (uid) {
+          const hu = (currentHubUsers || []).find(function (u) { return u.id === uid; });
+          const display = (hu && (hu.nome || hu.displayName)) || (uid === match.criadorId ? match.criadorNome : uid);
+          const isHost = uid === match.criadorId;
+          const isConfirmed = isHost || (match.confirmadosIds || []).indexOf(uid) !== -1;
+          const isRefused = (match.recusadosIds || []).indexOf(uid) !== -1;
+
+          const row = document.createElement('div');
+          row.className = 'hub-match-wait-row';
+          const userBox = document.createElement('div');
+          userBox.className = 'hub-match-wait-row__user';
+          const av = document.createElement('div');
+          av.className = 'user-avatar-badge';
+          renderHubAvatar(av, hu || { nome: display, avatar: '🎮' });
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'hub-match-wait-row__name';
+          nameSpan.textContent = display + (isHost ? ' (Anfitrião)' : '');
+          userBox.appendChild(av);
+          userBox.appendChild(nameSpan);
+
+          const pill = document.createElement('span');
+          pill.className =
+            'hub-match-status-pill ' +
+            (isConfirmed ? 'is-confirmed' : isRefused ? 'is-refused' : 'is-pending');
+          pill.textContent = isConfirmed
+            ? '✅ Confirmou'
+            : isRefused
+            ? '✖ Recusou'
+            : '⏳ Aguardando';
+
+          row.appendChild(userBox);
+          row.appendChild(pill);
+          matchWaitingParticipantsList.appendChild(row);
+        });
+      }
+
+      renderWaitingMoreFriends(match);
+
+      if (btnMatchStartNow) {
+        btnMatchStartNow.hidden = isStarted || !(isCreator || isMaster);
+      }
+      if (btnMatchEnterNow) {
+        const canEnter =
+          isStarted &&
+          (isCreator || isMaster || (match.confirmadosIds || []).indexOf(currentUser.id) !== -1);
+        btnMatchEnterNow.hidden = !canEnter;
+      }
+      if (btnMatchEndNow) {
+        btnMatchEndNow.hidden = !(isCreator || isMaster);
+      }
+    }
+
+    function openMatchWaitingModal(matchId) {
+      if (!matchConfigModal || !matchId) return;
+      const match = (currentTempMatches || []).find(function (m) { return m.id === matchId; });
+      if (!match) {
+        showToast('Esta partida não está mais disponível.', 'error');
+        return;
+      }
+      activeWaitingMatchId = matchId;
+      if (matchWaitingMoreFilter) matchWaitingMoreFilter.value = '';
+      if (matchConfigView) matchConfigView.hidden = true;
+      if (matchWaitingView) matchWaitingView.hidden = false;
+      renderMatchWaitingView(match);
+      matchConfigModal.hidden = false;
+    }
+
+    function renderLobbyMatchesSection() {
+      if (!matchesSection || !lobbyMatchesListEl || !currentUser) return;
+      const hubUser = resolveCurrentHubUser();
+      const isMaster = Boolean(
+        (hubUser && ((hubUser.permissoes && hubUser.permissoes.acessoTotalMaster) || hubUser.tipoUsuario === 'master')) ||
+          currentUser.rank === 'General' ||
+          currentUser.profileKind === 'papai'
+      );
+
+      const visibleMatches = (currentTempMatches || []).filter(function (m) {
+        if (!m || m.status === 'encerrada') return false;
+        if (isMaster) return true;
+        return (
+          m.criadorId === currentUser.id ||
+          (m.confirmadosIds || []).indexOf(currentUser.id) !== -1 ||
+          (m.convidadosIds || []).indexOf(currentUser.id) !== -1
+        );
+      });
+
+      matchesSection.hidden = visibleMatches.length === 0;
+      lobbyMatchesListEl.innerHTML = '';
+      if (visibleMatches.length === 0) return;
+
+      visibleMatches.forEach(function (m) {
+        const isStarted = m.status === 'em_andamento';
+        const isCreator = m.criadorId === currentUser.id;
+        const confirmedCount = (m.confirmadosIds || []).length;
+        const activeCount = (m.jogadoresAtivosIds || []).length;
+
+        const card = document.createElement('article');
+        card.className = 'hub-room-card';
+
+        const top = document.createElement('div');
+        top.className = 'hub-room-card__top';
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'hub-room-card__title-wrap';
+        const h4 = document.createElement('h4');
+        h4.className = 'hub-room-card__name';
+        h4.textContent = m.titulo || m.jogoLabel || 'Partida no QG';
+        const badges = document.createElement('div');
+        badges.className = 'hub-room-card__badges';
+        badges.innerHTML =
+          '<span class="hub-room-badge hub-room-badge--fixed">🎮 ' + escapeHtml(m.jogoLabel || 'Quem Sou Eu') + '</span>' +
+          '<span class="hub-room-badge hub-room-badge--temp">' +
+          (isStarted ? '🟢 Em andamento' : '⏳ Aguardando') +
+          '</span>' +
+          '<span class="hub-room-badge hub-room-badge--private">' + escapeHtml(m.categoria || 'Misto') + '</span>';
+        titleWrap.appendChild(h4);
+        titleWrap.appendChild(badges);
+        top.appendChild(titleWrap);
+        card.appendChild(top);
+
+        const meta = document.createElement('div');
+        meta.className = 'hub-room-card__meta';
+        meta.textContent =
+          'Anfitrião: ' + (m.criadorNome || 'Integrante') +
+          ' · ✅ ' + confirmedCount + ' confirmado(s)' +
+          (isStarted ? ' · 🟢 ' + activeCount + ' na página' : '');
+        card.appendChild(meta);
+
+        const actions = document.createElement('div');
+        actions.className = 'hub-room-card__actions';
+
+        if (isStarted) {
+          const enterBtn = document.createElement('button');
+          enterBtn.type = 'button';
+          enterBtn.className = 'btn btn--primary btn--sm tactile';
+          enterBtn.textContent = '🚀 Abrir partida';
+          enterBtn.addEventListener('click', function () {
+            openTempMatchPageUrl(m.id);
+          });
+          actions.appendChild(enterBtn);
+        }
+
+        const waitBtn = document.createElement('button');
+        waitBtn.type = 'button';
+        waitBtn.className = 'btn btn--secondary btn--sm tactile';
+        waitBtn.textContent = isStarted ? 'Ver detalhes' : '⏳ Sala de espera';
+        waitBtn.addEventListener('click', function () {
+          openMatchWaitingModal(m.id);
+        });
+        actions.appendChild(waitBtn);
+
+        if (isCreator || isMaster) {
+          const endBtn = document.createElement('button');
+          endBtn.type = 'button';
+          endBtn.className = 'btn btn--danger-outline btn--sm tactile';
+          endBtn.textContent = '🗑️ Encerrar';
+          endBtn.addEventListener('click', async function () {
+            try {
+              await service.endAndDeleteTempMatch(m.id, resolveCurrentHubUser());
+              showToast('Partida encerrada e removida.', 'success');
+            } catch (err) {
+              showToast((err && err.message) || 'Erro ao encerrar partida.', 'error');
+            }
+          });
+          actions.appendChild(endBtn);
+        }
+
+        card.appendChild(actions);
+        lobbyMatchesListEl.appendChild(card);
+      });
+    }
+
+    function openChatsSectionInLobby() {
+      if (!chatsSection) return;
+      chatsSection.hidden = false;
+      renderMyChatsRooms();
+      chatsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function renderEtapa1DynamicActions(hubUser) {
       if (!etapa1ActionsSection || !etapa1ActionsGrid || !hubUser || !currentUser) return;
       const perms = hubUser.permissoes || {};
+      const visibleRoomsCount = getVisibleRoomsForLobby().length;
       const cards = [];
 
       if (perms.acessoTotalMaster || perms.verChats) {
         cards.push({
           icon: '💬',
           title: 'Chats / Salas',
-          sub: 'Conversas e salas da família',
-          href: './modulos/chat/chat.html?uid=' + encodeURIComponent(currentUser.id || ''),
+          sub: visibleRoomsCount + ' sala(s) · fixas e temporárias',
+          action: 'chats',
         });
       }
       if (perms.acessoTotalMaster || perms.verJogos) {
         cards.push({
           icon: '🎮',
           title: 'Jogos',
-          sub: 'Partidas e desafios (Etapa 3)',
+          sub: 'Configurar partida e convidar amigos',
           action: 'jogos',
         });
       }
@@ -1909,25 +2954,29 @@
 
       etapa1ActionsGrid.innerHTML = '';
       cards.forEach(function (item) {
-        const el = item.href ? document.createElement('a') : document.createElement('button');
+        const el = document.createElement('button');
+        el.type = 'button';
         el.className = 'hub-action-tile tactile';
-        if (item.href) {
-          el.href = item.href;
-        } else {
-          el.type = 'button';
-          el.addEventListener('click', function () {
-            if (item.action === 'amigos' && friendsSection) {
-              friendsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              if (friendSearchInput) setTimeout(function () { friendSearchInput.focus(); }, 250);
-              return;
-            }
-            if (devModulesSection && !devModulesSection.hidden) {
-              devModulesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              return;
-            }
-            showToast(item.title + ': espaço preparado para as próximas etapas!', 'success');
-          });
-        }
+        el.addEventListener('click', function () {
+          if (item.action === 'chats') {
+            openChatsSectionInLobby();
+            return;
+          }
+          if (item.action === 'jogos') {
+            openMatchConfigModal(null);
+            return;
+          }
+          if (item.action === 'amigos' && friendsSection) {
+            friendsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (friendSearchInput) setTimeout(function () { friendSearchInput.focus(); }, 250);
+            return;
+          }
+          if (devModulesSection && !devModulesSection.hidden) {
+            devModulesSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+          }
+          showToast(item.title + ': espaço preparado para as próximas etapas!', 'success');
+        });
         el.innerHTML =
           '<span class="hub-action-tile__icon" aria-hidden="true">' +
           escapeHtml(item.icon) +
@@ -2330,8 +3379,27 @@
           accBtn.textContent = 'Aceitar';
           accBtn.addEventListener('click', async function () {
             try {
-              await service.respondToHubInvite(notif, true, resolveCurrentHubUser());
-              showToast('Convite aceito!', 'success');
+              const res = await service.respondToHubInvite(notif, true, resolveCurrentHubUser());
+              if (notif.tipo === 'convite_sala' || notif.tipo === 'chat') {
+                showToast(
+                  'Convite aceito! Você entrou na sala "' + (notif.salaNome || 'Chat') + '"!',
+                  'success'
+                );
+                if (notificationsModal) notificationsModal.hidden = true;
+                openChatsSectionInLobby();
+                if (notif.salaId) openHubChatRoomModal(notif.salaId);
+              } else if (notif.tipo === 'convite_partida' || notif.tipo === 'jogo') {
+                if (notificationsModal) notificationsModal.hidden = true;
+                if (res && res.tempMatch && res.tempMatch.status === 'em_andamento') {
+                  showToast('Presença confirmada! Abrindo partida...', 'success');
+                  openTempMatchPageUrl(res.tempMatch.id);
+                } else {
+                  showToast('Presença confirmada! Aguardando o início da partida.', 'success');
+                  if (notif.partidaId) openMatchWaitingModal(notif.partidaId);
+                }
+              } else {
+                showToast('Convite aceito!', 'success');
+              }
             } catch (err) {
               showToast((err && err.message) || 'Erro ao aceitar convite.', 'error');
             }
@@ -2385,10 +3453,10 @@
       const senderHub = (currentHubUsers || []).find(function (hu) { return hu.id === notif.remetenteId; });
       if (invitePopupBadge) {
         invitePopupBadge.textContent =
-          notif.tipo === 'chat'
+          notif.tipo === 'convite_sala' || notif.tipo === 'chat'
             ? '💬 CONVITE DE SALA'
-            : notif.tipo === 'jogo'
-            ? '🎮 CONVITE DE JOGO'
+            : notif.tipo === 'convite_partida' || notif.tipo === 'jogo'
+            ? '🎮 CONVITE DE PARTIDA'
             : '⭐ CONVITE DE AMIZADE';
       }
       if (invitePopupTitle) {
@@ -2528,6 +3596,8 @@
       if (hubUser) {
         renderEtapa1DynamicActions(hubUser);
       }
+      renderMyChatsRooms();
+      renderLobbyMatchesSection();
       renderFriendsAndSearchSection();
       renderNotificationsBellAndModal();
       evaluateIncomingInvites();
@@ -2688,8 +3758,29 @@
         activeInvitePopupNotif = null;
         if (invitePopupModal) invitePopupModal.hidden = true;
         try {
-          await service.respondToHubInvite(notif, true, resolveCurrentHubUser());
-          showToast('Convite aceito! Vocês agora são amigos no QG!', 'success');
+          const res = await service.respondToHubInvite(notif, true, resolveCurrentHubUser());
+          if (notif.tipo === 'convite_sala' || notif.tipo === 'chat') {
+            showToast(
+              'Convite aceito! Você entrou na sala "' + (notif.salaNome || 'Chat') + '"!',
+              'success'
+            );
+            openChatsSectionInLobby();
+            if (notif.salaId) {
+              openHubChatRoomModal(notif.salaId);
+            }
+          } else if (notif.tipo === 'convite_partida' || notif.tipo === 'jogo') {
+            if (res && res.tempMatch && res.tempMatch.status === 'em_andamento') {
+              showToast('Presença confirmada! Abrindo partida...', 'success');
+              openTempMatchPageUrl(res.tempMatch.id);
+              return;
+            }
+            showToast('Presença confirmada na partida!', 'success');
+            if (notif.partidaId) {
+              openMatchWaitingModal(notif.partidaId);
+            }
+          } else {
+            showToast('Convite aceito! Vocês agora são amigos no QG!', 'success');
+          }
           evaluateIncomingInvites();
         } catch (err) {
           showToast((err && err.message) || 'Erro ao confirmar convite.', 'error');
@@ -2754,6 +3845,325 @@
       });
     }
 
+    if (btnCloseChats && chatsSection) {
+      btnCloseChats.addEventListener('click', function () {
+        chatsSection.hidden = true;
+      });
+    }
+
+    if (btnOpenCreateRoom && createRoomForm) {
+      btnOpenCreateRoom.addEventListener('click', function () {
+        syncCreateRoomTypePermissions();
+        createRoomForm.hidden = !createRoomForm.hidden;
+        if (!createRoomForm.hidden) {
+          renderCreateRoomFriendsPicker();
+          if (newRoomNameInput) newRoomNameInput.focus();
+        }
+      });
+    }
+
+    if (btnCancelCreateRoom && createRoomForm) {
+      btnCancelCreateRoom.addEventListener('click', function () {
+        createRoomForm.reset();
+        createRoomForm.hidden = true;
+        if (newRoomNonFriendAlert) newRoomNonFriendAlert.hidden = true;
+      });
+    }
+
+    if (newRoomTypeSelect) {
+      newRoomTypeSelect.addEventListener('change', syncCreateRoomTypePermissions);
+    }
+
+    if (newRoomFriendFilter) {
+      newRoomFriendFilter.addEventListener('input', renderCreateRoomFriendsPicker);
+    }
+
+    if (btnJumpToFriendsFromRoom) {
+      btnJumpToFriendsFromRoom.addEventListener('click', function () {
+        jumpToFriendsSearch(newRoomFriendFilter ? newRoomFriendFilter.value.trim() : '');
+      });
+    }
+
+    if (createRoomForm) {
+      createRoomForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const hubUser = resolveCurrentHubUser();
+        if (!hubUser) return;
+        const roomName = (newRoomNameInput ? newRoomNameInput.value : '').trim();
+        if (!roomName) {
+          showToast('Informe o nome da sala.', 'error');
+          return;
+        }
+        const tipoSala = newRoomTypeSelect ? newRoomTypeSelect.value : 'temporaria';
+        const tempInactivityMs = newRoomDurationSelect ? Number(newRoomDurationSelect.value) : 7200000;
+        const isPrivate = Boolean(newRoomPrivateCheck && newRoomPrivateCheck.checked);
+        const invitedFriendIds = [];
+        if (newRoomFriendsList) {
+          newRoomFriendsList.querySelectorAll('input[type="checkbox"]:checked').forEach(function (chk) {
+            invitedFriendIds.push(chk.value);
+          });
+        }
+
+        try {
+          const result = await service.createHubChatRoomWithInvites({
+            creatorHubUser: hubUser,
+            name: roomName,
+            tipoSala: tipoSala,
+            isPrivate: isPrivate,
+            tempInactivityMs: tempInactivityMs,
+            invitedFriendIds: invitedFriendIds,
+          });
+          createRoomForm.reset();
+          createRoomForm.hidden = true;
+          if (newRoomNonFriendAlert) newRoomNonFriendAlert.hidden = true;
+          showToast(
+            'Sala "' +
+              result.room.defaultName +
+              '" criada!' +
+              (result.invitesSent.length
+                ? ' ' + result.invitesSent.length + ' convite(s) enviado(s).'
+                : ''),
+            'success'
+          );
+          openHubChatRoomModal(result.room.id);
+        } catch (err) {
+          showToast((err && err.message) || 'Não foi possível criar a sala.', 'error');
+        }
+      });
+    }
+
+    if (btnChatModalClose) {
+      btnChatModalClose.addEventListener('click', closeHubChatRoomModal);
+    }
+    if (chatRoomModal) {
+      chatRoomModal.addEventListener('click', function (event) {
+        if (event.target === chatRoomModal) closeHubChatRoomModal();
+      });
+    }
+    if (btnChatModalInvite) {
+      btnChatModalInvite.addEventListener('click', function () {
+        if (activeChatModalRoomId) openRoomInviteModal(activeChatModalRoomId);
+      });
+    }
+    if (btnChatModalLeave) {
+      btnChatModalLeave.addEventListener('click', async function () {
+        if (!activeChatModalRoomId || !currentUser) return;
+        const rid = activeChatModalRoomId;
+        closeHubChatRoomModal();
+        try {
+          await service.leaveHubChatRoom(rid, currentUser.id);
+          showToast('Você saiu da sala.', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao sair da sala.', 'error');
+        }
+      });
+    }
+    if (btnChatModalCloseRoom) {
+      btnChatModalCloseRoom.addEventListener('click', async function () {
+        if (!activeChatModalRoomId) return;
+        const rid = activeChatModalRoomId;
+        try {
+          await service.closeHubChatRoom(rid, resolveCurrentHubUser());
+          closeHubChatRoomModal();
+          showToast('Sala encerrada.', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao encerrar sala.', 'error');
+        }
+      });
+    }
+    if (chatModalForm) {
+      chatModalForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (!activeChatModalRoomId || !currentUser || !chatModalInput) return;
+        const text = chatModalInput.value.trim();
+        if (!text) return;
+        try {
+          await service.sendChatMessage(activeChatModalRoomId, {
+            senderId: currentUser.id,
+            senderName: currentUser.displayName || currentUser.username,
+            senderSex: currentUser.sex || 'Masculino',
+            senderAvatarUrl: currentUser.avatarUrl || '',
+            type: 'text',
+            text: text,
+          });
+          chatModalInput.value = '';
+          chatModalInput.focus();
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao enviar mensagem.', 'error');
+        }
+      });
+    }
+
+    if (btnCloseRoomInviteModal && roomInviteModal) {
+      btnCloseRoomInviteModal.addEventListener('click', function () {
+        roomInviteModal.hidden = true;
+      });
+    }
+    if (btnDoneRoomInviteModal && roomInviteModal) {
+      btnDoneRoomInviteModal.addEventListener('click', function () {
+        roomInviteModal.hidden = true;
+      });
+    }
+    if (roomInviteModal) {
+      roomInviteModal.addEventListener('click', function (event) {
+        if (event.target === roomInviteModal) roomInviteModal.hidden = true;
+      });
+    }
+    if (roomInviteSearch) {
+      roomInviteSearch.addEventListener('input', renderRoomInviteModalBody);
+    }
+    if (btnJumpToFriendsFromInvite) {
+      btnJumpToFriendsFromInvite.addEventListener('click', function () {
+        jumpToFriendsSearch(roomInviteSearch ? roomInviteSearch.value.trim() : '');
+      });
+    }
+
+    if (btnChatModalStartMatch) {
+      btnChatModalStartMatch.addEventListener('click', function () {
+        const originRoom = (currentChatRooms || []).find(function (r) {
+          return r.id === activeChatModalRoomId;
+        }) || null;
+        closeHubChatRoomModal();
+        openMatchConfigModal(originRoom);
+      });
+    }
+
+    if (btnLobbyNewMatchShortcut) {
+      btnLobbyNewMatchShortcut.addEventListener('click', function () {
+        openMatchConfigModal(null);
+      });
+    }
+
+    function closeMatchConfigModal() {
+      activeWaitingMatchId = '';
+      if (matchConfigModal) matchConfigModal.hidden = true;
+    }
+
+    if (btnCloseMatchConfigModal) {
+      btnCloseMatchConfigModal.addEventListener('click', closeMatchConfigModal);
+    }
+    if (btnCancelMatchConfig) {
+      btnCancelMatchConfig.addEventListener('click', closeMatchConfigModal);
+    }
+    if (btnMatchWaitingClose) {
+      btnMatchWaitingClose.addEventListener('click', closeMatchConfigModal);
+    }
+    if (matchConfigModal) {
+      matchConfigModal.addEventListener('click', function (event) {
+        if (event.target === matchConfigModal) closeMatchConfigModal();
+      });
+    }
+    if (matchFriendFilterInput) {
+      matchFriendFilterInput.addEventListener('input', renderMatchFriendsPicker);
+    }
+    if (btnJumpToFriendsFromMatch) {
+      btnJumpToFriendsFromMatch.addEventListener('click', function () {
+        const q = matchFriendFilterInput ? matchFriendFilterInput.value.trim() : '';
+        closeMatchConfigModal();
+        jumpToFriendsSearch(q);
+      });
+    }
+    if (matchWaitingMoreFilter) {
+      matchWaitingMoreFilter.addEventListener('input', function () {
+        const activeMatch = (currentTempMatches || []).find(function (m) {
+          return m.id === activeWaitingMatchId;
+        });
+        if (activeMatch) renderWaitingMoreFriends(activeMatch);
+      });
+    }
+    if (btnJumpToFriendsFromWait) {
+      btnJumpToFriendsFromWait.addEventListener('click', function () {
+        const q = matchWaitingMoreFilter ? matchWaitingMoreFilter.value.trim() : '';
+        closeMatchConfigModal();
+        jumpToFriendsSearch(q);
+      });
+    }
+
+    if (matchConfigForm) {
+      matchConfigForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const hubUser = resolveCurrentHubUser();
+        if (!hubUser) return;
+        const titulo = (matchConfigTitleInput ? matchConfigTitleInput.value : '').trim();
+        if (!titulo) {
+          showToast('Informe o nome da partida.', 'error');
+          return;
+        }
+        const jogo = matchConfigGameSelect ? matchConfigGameSelect.value : 'quem_sou_eu';
+        const categoria = matchConfigCategorySelect ? matchConfigCategorySelect.value : 'Misto';
+        const rodadas = matchConfigRoundsSelect ? Number(matchConfigRoundsSelect.value) : 5;
+        const tempoSegundos = matchConfigTimeSelect ? Number(matchConfigTimeSelect.value) : 90;
+        const invitedFriendIds = [];
+        if (matchFriendsChecklist) {
+          matchFriendsChecklist.querySelectorAll('input[type="checkbox"]:checked').forEach(function (chk) {
+            invitedFriendIds.push(chk.value);
+          });
+        }
+
+        try {
+          const result = await service.createTempMatchWithInvites({
+            creatorHubUser: hubUser,
+            jogo: jogo,
+            titulo: titulo,
+            categoria: categoria,
+            rodadas: rodadas,
+            tempoSegundos: tempoSegundos,
+            origemSalaId: matchOriginRoomId,
+            origemSalaNome: matchOriginRoomName,
+            invitedFriendIds: invitedFriendIds,
+          });
+          showToast(
+            'Partida "' +
+              result.match.titulo +
+              '" configurada!' +
+              (result.invitesSent.length
+                ? ' ' + result.invitesSent.length + ' convite(s) enviado(s) aos amigos.'
+                : ''),
+            'success'
+          );
+          openMatchWaitingModal(result.match.id);
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao configurar partida.', 'error');
+        }
+      });
+    }
+
+    if (btnMatchStartNow) {
+      btnMatchStartNow.addEventListener('click', async function () {
+        if (!activeWaitingMatchId || !currentUser) return;
+        const matchId = activeWaitingMatchId;
+        try {
+          await service.startTempMatch(matchId, resolveCurrentHubUser());
+          autoOpenedStartedMatches.add(matchId);
+          openTempMatchPageUrl(matchId);
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao iniciar a partida.', 'error');
+        }
+      });
+    }
+
+    if (btnMatchEnterNow) {
+      btnMatchEnterNow.addEventListener('click', function () {
+        if (!activeWaitingMatchId) return;
+        autoOpenedStartedMatches.add(activeWaitingMatchId);
+        openTempMatchPageUrl(activeWaitingMatchId);
+      });
+    }
+
+    if (btnMatchEndNow) {
+      btnMatchEndNow.addEventListener('click', async function () {
+        if (!activeWaitingMatchId) return;
+        const matchId = activeWaitingMatchId;
+        try {
+          await service.endAndDeleteTempMatch(matchId, resolveCurrentHubUser());
+          closeMatchConfigModal();
+          showToast('Partida encerrada e excluída.', 'success');
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao encerrar partida.', 'error');
+        }
+      });
+    }
+
     service.subscribeToConfig(function (config) {
       currentConfig = config;
       if (dailyMissionEl) {
@@ -2793,6 +4203,15 @@
         renderEtapa1DynamicActions(hubUser);
       }
       renderFriendsAndSearchSection();
+      renderCreateRoomFriendsPicker();
+      if (matchConfigModal && !matchConfigModal.hidden) {
+        if (matchConfigView && !matchConfigView.hidden) renderMatchFriendsPicker();
+        if (activeWaitingMatchId) {
+          const m = (currentTempMatches || []).find(function (x) { return x.id === activeWaitingMatchId; });
+          if (m) renderMatchWaitingView(m);
+        }
+      }
+      if (roomInviteModal && !roomInviteModal.hidden) renderRoomInviteModalBody();
       if (selectedPublicUserId && publicProfileModal && !publicProfileModal.hidden) {
         openPublicProfileModal(selectedPublicUserId);
       }
@@ -2801,6 +4220,11 @@
     service.subscribeToHubFriendships(function (friendships) {
       currentFriendships = friendships || [];
       renderFriendsAndSearchSection();
+      renderCreateRoomFriendsPicker();
+      if (matchConfigModal && !matchConfigModal.hidden && matchConfigView && !matchConfigView.hidden) {
+        renderMatchFriendsPicker();
+      }
+      if (roomInviteModal && !roomInviteModal.hidden) renderRoomInviteModalBody();
       if (selectedPublicUserId && publicProfileModal && !publicProfileModal.hidden) {
         openPublicProfileModal(selectedPublicUserId);
       }
@@ -2810,8 +4234,52 @@
       currentNotifications = notifs || [];
       hubNotificationsHydrated = true;
       renderNotificationsBellAndModal();
+      if (roomInviteModal && !roomInviteModal.hidden) renderRoomInviteModalBody();
       evaluateIncomingInvites();
     });
+
+    service.subscribeToChatRooms(function (rooms) {
+      currentChatRooms = rooms || [];
+      const hubUser = resolveCurrentHubUser();
+      if (hubUser) renderEtapa1DynamicActions(hubUser);
+      renderMyChatsRooms();
+      if (activeChatModalRoomId && chatRoomModal && !chatRoomModal.hidden) {
+        const activeRoom = (currentChatRooms || []).find(function (r) { return r.id === activeChatModalRoomId; });
+        renderChatModalHeaderAndState(activeRoom);
+      }
+      if (roomInviteModal && !roomInviteModal.hidden) renderRoomInviteModalBody();
+    });
+
+    service.subscribeToTempMatches(function (matches) {
+      currentTempMatches = matches || [];
+      renderLobbyMatchesSection();
+      if (activeWaitingMatchId && matchConfigModal && !matchConfigModal.hidden && matchWaitingView && !matchWaitingView.hidden) {
+        const target = currentTempMatches.find(function (m) { return m.id === activeWaitingMatchId; });
+        if (!target || target.status === 'encerrada') {
+          closeMatchConfigModal();
+          showToast('Esta partida temporária foi encerrada ou removida.', 'error');
+          return;
+        }
+        if (
+          currentUser &&
+          target.status === 'em_andamento' &&
+          !autoOpenedStartedMatches.has(target.id) &&
+          (target.criadorId === currentUser.id || (target.confirmadosIds || []).indexOf(currentUser.id) !== -1)
+        ) {
+          autoOpenedStartedMatches.add(target.id);
+          openTempMatchPageUrl(target.id);
+          return;
+        }
+        renderMatchWaitingView(target);
+      }
+    });
+
+    service.expireStaleChatRooms();
+    service.cleanupExpiredTempMatches();
+    setInterval(function () {
+      service.expireStaleChatRooms();
+      service.cleanupExpiredTempMatches();
+    }, 30000);
 
     service.subscribeToPresence(function (list) {
       currentPresenceList = Array.isArray(list) ? list : [];
@@ -4657,12 +6125,24 @@
     const adminRoomEditId = document.getElementById('admin-room-edit-id');
     const adminRoomFormTitle = document.getElementById('admin-room-form-title');
     const adminRoomNameInput = document.getElementById('admin-room-name-input');
+    const adminRoomTypeSelect = document.getElementById('admin-room-type-select');
+    const adminRoomDurationWrap = document.getElementById('admin-room-duration-wrap');
+    const adminRoomDurationSelect = document.getElementById('admin-room-duration-select');
     const adminRoomPrivateCheck = document.getElementById('admin-room-private-check');
     const adminRoomMembersWrap = document.getElementById('admin-room-members-wrap');
     const adminRoomMembersGrid = document.getElementById('admin-room-members-grid');
     const adminRoomSubmitBtn = document.getElementById('admin-room-submit-btn');
     const adminRoomCancelBtn = document.getElementById('admin-room-cancel-btn');
     const adminChatRoomsList = document.getElementById('admin-chat-rooms-list');
+
+    const adminHubChatModal = document.getElementById('admin-hub-chat-modal');
+    const adminHubChatBadges = document.getElementById('admin-hub-chat-badges');
+    const adminHubChatTitle = document.getElementById('admin-hub-chat-title');
+    const adminHubChatMeta = document.getElementById('admin-hub-chat-meta');
+    const btnAdminHubChatClose = document.getElementById('btn-admin-hub-chat-close');
+    const adminHubChatMessages = document.getElementById('admin-hub-chat-messages');
+    const adminHubChatForm = document.getElementById('admin-hub-chat-form');
+    const adminHubChatInput = document.getElementById('admin-hub-chat-input');
 
     const adminChatHistoryCard = document.getElementById('admin-chat-history-card');
     const adminChatHistoryList = document.getElementById('admin-chat-history-list');
@@ -4683,15 +6163,161 @@
 
     const adminGalleryUserSelect = document.getElementById('admin-gallery-user-select');
     const adminGalleryUserGrid = document.getElementById('admin-gallery-user-grid');
+    const navTempMatchesCountEl = document.getElementById('nav-temp-matches-count');
+    const adminTempMatchesList = document.getElementById('admin-temp-matches-list');
 
+    let adminHubRoomsCache = [];
     let adminChatRoomsCache = [];
     let adminChatMessagesCache = [];
     let adminChatHistoryCache = [];
     let adminStickersCache = [];
+    let adminTempMatchesCache = [];
     let selectedHistoryRoomId = '';
     let pendingStickerImageData = '';
     let pendingDeleteRoomId = null;
     let pendingDeleteMediaId = null;
+    let activeAdminHubRoomId = '';
+    let activeAdminHubMsgUnsub = null;
+
+    function syncAdminRoomDurationVisibility() {
+      if (!adminRoomDurationWrap || !adminRoomTypeSelect) return;
+      adminRoomDurationWrap.hidden = adminRoomTypeSelect.value !== 'temporaria';
+    }
+
+    if (adminRoomTypeSelect) {
+      adminRoomTypeSelect.addEventListener('change', syncAdminRoomDurationVisibility);
+    }
+
+    function getMergedAdminRooms() {
+      const byId = new Map();
+      (adminChatRoomsCache || []).forEach(function (r) {
+        if (r && r.id) byId.set(r.id, r);
+      });
+      (adminHubRoomsCache || []).forEach(function (r) {
+        if (r && r.id) byId.set(r.id, r);
+      });
+      return Array.from(byId.values()).sort(function (a, b) {
+        const aClosed = a.status === 'expired' || a.status === 'ended' ? 1 : 0;
+        const bClosed = b.status === 'expired' || b.status === 'ended' ? 1 : 0;
+        if (aClosed !== bClosed) return aClosed - bClosed;
+        const tA = Number(a.lastActivityAtMs || a.lastMessageAtMs || 0);
+        const tB = Number(b.lastActivityAtMs || b.lastMessageAtMs || 0);
+        return tB - tA;
+      });
+    }
+
+    function closeAdminHubChatModal() {
+      activeAdminHubRoomId = '';
+      if (activeAdminHubMsgUnsub) {
+        activeAdminHubMsgUnsub();
+        activeAdminHubMsgUnsub = null;
+      }
+      if (adminHubChatModal) adminHubChatModal.hidden = true;
+    }
+
+    function renderAdminHubChatMessages(msgs) {
+      if (!adminHubChatMessages) return;
+      const list = Array.isArray(msgs) ? msgs : [];
+      const papaiUser = currentUsers.find(function (u) { return u.profileKind === 'papai'; });
+      const papaiId = (papaiUser && papaiUser.id) || 'papai';
+      adminHubChatMessages.innerHTML = '';
+      if (list.length === 0) {
+        adminHubChatMessages.innerHTML =
+          '<p class="hub-empty-note">Nenhuma mensagem registrada nesta sala do Hub ainda.</p>';
+        return;
+      }
+      list.forEach(function (msg) {
+        const isMine = msg.senderId === papaiId;
+        const row = document.createElement('div');
+        row.className = 'hub-chat-msg' + (isMine ? ' is-mine' : '');
+        const sender = document.createElement('span');
+        sender.className = 'hub-chat-msg__sender';
+        sender.textContent = isMine ? 'Você (Papai)' : msg.senderName || 'Integrante';
+        const text = document.createElement('p');
+        text.className = 'hub-chat-msg__text';
+        text.textContent =
+          msg.text ||
+          (msg.sticker && msg.sticker.symbol ? msg.sticker.symbol + ' ' + (msg.sticker.label || '') : '') ||
+          msg.mediaLabel ||
+          'Mensagem';
+        const time = document.createElement('span');
+        time.className = 'hub-chat-msg__time';
+        const ts = Number(msg.createdAtMs) || Date.parse(msg.createdAt || '') || Date.now();
+        time.textContent = new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        row.appendChild(sender);
+        row.appendChild(text);
+        row.appendChild(time);
+        adminHubChatMessages.appendChild(row);
+      });
+      adminHubChatMessages.scrollTop = adminHubChatMessages.scrollHeight;
+    }
+
+    function openAdminHubChatModal(room) {
+      if (!adminHubChatModal || !room) return;
+      if (activeAdminHubMsgUnsub) {
+        activeAdminHubMsgUnsub();
+        activeAdminHubMsgUnsub = null;
+      }
+      activeAdminHubRoomId = room.id;
+      const isClosed = room.status === 'expired' || room.status === 'ended';
+      if (adminHubChatBadges) {
+        adminHubChatBadges.innerHTML =
+          '<span class="hub-room-badge ' +
+          (room.isFixed ? 'hub-room-badge--fixed' : 'hub-room-badge--temp') +
+          '">' +
+          (room.isFixed ? '📌 Fixa' : '⏳ Temporária') +
+          '</span>' +
+          (room.isPrivate ? '<span class="hub-room-badge hub-room-badge--private">🔒 Privada</span>' : '') +
+          (isClosed ? '<span class="hub-room-badge hub-room-badge--closed">Encerrada/Expirada</span>' : '');
+      }
+      if (adminHubChatTitle) adminHubChatTitle.textContent = room.defaultName || 'Sala do QG';
+      if (adminHubChatMeta) {
+        adminHubChatMeta.textContent =
+          'Acesso Total Master (Papai) · ' +
+          Math.max((room.participants || []).length, 1) +
+          ' participante(s)';
+      }
+      if (adminHubChatInput) {
+        adminHubChatInput.disabled = isClosed;
+        adminHubChatInput.placeholder = isClosed
+          ? 'Sala encerrada (use Reativar na lista para escrever).'
+          : 'Enviar mensagem como General (Papai)...';
+      }
+      adminHubChatModal.hidden = false;
+      activeAdminHubMsgUnsub = service.subscribeToRoomMessages(room.id, renderAdminHubChatMessages);
+    }
+
+    if (btnAdminHubChatClose) {
+      btnAdminHubChatClose.addEventListener('click', closeAdminHubChatModal);
+    }
+    if (adminHubChatModal) {
+      adminHubChatModal.addEventListener('click', function (event) {
+        if (event.target === adminHubChatModal) closeAdminHubChatModal();
+      });
+    }
+    if (adminHubChatForm) {
+      adminHubChatForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (!activeAdminHubRoomId || !adminHubChatInput) return;
+        const text = adminHubChatInput.value.trim();
+        if (!text) return;
+        const papaiUser = currentUsers.find(function (u) { return u.profileKind === 'papai'; });
+        try {
+          await service.sendChatMessage(activeAdminHubRoomId, {
+            senderId: (papaiUser && papaiUser.id) || 'papai',
+            senderName: (papaiUser && papaiUser.displayName) || 'Papai (General)',
+            senderSex: (papaiUser && papaiUser.sex) || 'Masculino',
+            senderAvatarUrl: (papaiUser && papaiUser.avatarUrl) || '',
+            type: 'text',
+            text: text,
+          });
+          adminHubChatInput.value = '';
+          adminHubChatInput.focus();
+        } catch (err) {
+          showToast((err && err.message) || 'Erro ao enviar mensagem.', 'error');
+        }
+      });
+    }
 
     function refreshAdminChatRoomsMembers(selectedIds) {
       if (!adminRoomMembersGrid) return;
@@ -4728,6 +6354,8 @@
       if (adminRoomEditId) adminRoomEditId.value = '';
       if (adminRoomFormTitle) adminRoomFormTitle.textContent = 'Criar nova sala';
       if (adminRoomNameInput) adminRoomNameInput.value = '';
+      if (adminRoomTypeSelect) adminRoomTypeSelect.value = 'fixa';
+      syncAdminRoomDurationVisibility();
       if (adminRoomPrivateCheck) adminRoomPrivateCheck.checked = false;
       if (adminRoomMembersWrap) adminRoomMembersWrap.hidden = true;
       if (adminRoomSubmitBtn) adminRoomSubmitBtn.textContent = 'Salvar sala';
@@ -4761,6 +6389,9 @@
           showToast('Informe o nome da sala.', 'error');
           return;
         }
+        const tipoSala = adminRoomTypeSelect ? adminRoomTypeSelect.value : 'fixa';
+        const isFixed = tipoSala === 'fixa';
+        const tempInactivityMs = adminRoomDurationSelect ? Number(adminRoomDurationSelect.value) : 7200000;
         const isPrivate = Boolean(adminRoomPrivateCheck && adminRoomPrivateCheck.checked);
         const invitedIds = [];
         if (isPrivate && adminRoomMembersGrid) {
@@ -4784,37 +6415,43 @@
               .filter(Boolean);
             const partial = {
               defaultName: name,
+              tipoSala: tipoSala,
+              isFixed: isFixed,
               isPrivate: isPrivate,
+              tempInactivityMs: isFixed ? 0 : tempInactivityMs,
               invitedUserIds: isPrivate ? invitedIds : [],
               participants: isPrivate ? invitedIds : [],
               participantsLabel: isPrivate
                 ? 'Privada · ' + (names.join(', ') || 'Papai')
-                : 'Pública · QG do Papai',
+                : (isFixed ? 'Fixa' : 'Temporária') + ' · QG do Papai',
             };
+            await service.updateChatRoom(editId, partial);
             if (chatRepo && typeof chatRepo.updateRoom === 'function') {
-              await chatRepo.updateRoom(editId, partial);
-            } else {
-              await service.updateChatRoom(editId, partial);
+              try { await chatRepo.updateRoom(editId, partial); } catch (_) { /* ignore if not in chatRepo */ }
             }
             showToast('Sala atualizada com sucesso!', 'success');
           } else {
+            const createdRoom = await service.createChatRoom({
+              name: name,
+              tipoSala: tipoSala,
+              isFixed: isFixed,
+              isPrivate: isPrivate,
+              tempInactivityMs: tempInactivityMs,
+              invitedUserIds: invitedIds,
+              createdByUser: papaiUser,
+            });
             if (chatRepo && typeof chatRepo.createRoom === 'function') {
-              await chatRepo.createRoom({
-                name: name,
-                isPrivate: isPrivate,
-                invitedUserIds: invitedIds,
-                createdByContract: syncChatSessionContract(papaiUser),
-                createdByUser: papaiUser,
-              });
-            } else {
-              await service.createChatRoom({
-                name: name,
-                isPrivate: isPrivate,
-                invitedUserIds: invitedIds,
-                createdByUser: papaiUser,
-              });
+              try {
+                await chatRepo.createRoom({
+                  name: name,
+                  isPrivate: isPrivate,
+                  invitedUserIds: invitedIds,
+                  createdByContract: syncChatSessionContract(papaiUser),
+                  createdByUser: papaiUser,
+                });
+              } catch (_) { /* keep Hub room */ }
             }
-            showToast('Sala "' + name + '" criada!', 'success');
+            showToast('Sala "' + createdRoom.defaultName + '" (' + (isFixed ? 'Fixa' : 'Temporária') + ') criada!', 'success');
           }
           resetAdminRoomForm();
         } catch (err) {
@@ -4825,18 +6462,17 @@
 
     function renderAdminChatRooms() {
       if (!adminChatRoomsList) return;
-      const activeAndFixed = (adminChatRoomsCache || []).filter(function (r) {
-        return r.status !== 'expired';
-      });
+      const allRooms = getMergedAdminRooms();
       adminChatRoomsList.innerHTML = '';
 
-      if (activeAndFixed.length === 0) {
+      if (allRooms.length === 0) {
         adminChatRoomsList.innerHTML =
-          '<p style="margin:0;font-size:13px;color:var(--text-muted);">Nenhuma sala ativa.</p>';
+          '<p style="margin:0;font-size:13px;color:var(--text-muted);">Nenhuma sala cadastrada.</p>';
         return;
       }
 
-      activeAndFixed.forEach(function (room) {
+      allRooms.forEach(function (room) {
+        const isClosed = room.status === 'expired' || room.status === 'ended';
         const row = document.createElement('div');
         row.className = 'user-row';
 
@@ -4846,34 +6482,51 @@
         const left = document.createElement('div');
         const title = document.createElement('h4');
         title.className = 'user-row__name';
-        title.textContent = (room.isPrivate ? '🔒 ' : room.isFixed ? '📌 ' : '🟢 ') + (room.defaultName || 'Sala');
+        title.textContent =
+          (room.isPrivate ? '🔒 ' : room.isFixed ? '📌 ' : '⏳ ') +
+          (room.defaultName || 'Sala') +
+          (isClosed ? ' (Encerrada/Expirada)' : '');
         const meta = document.createElement('p');
         meta.className = 'user-row__meta';
+        const pCount = Math.max(Array.isArray(room.participants) ? room.participants.length : 0, 1);
         meta.textContent =
-          (room.isFixed ? 'Fixa · ' : room.isPrivate ? 'Privada · ' : 'Pública · ') +
-          (room.participantsLabel || '');
+          (room.isFixed ? 'Fixa' : 'Temporária') +
+          (room.isPrivate ? ' · Privada' : ' · Aberta') +
+          ' · ' +
+          pCount +
+          ' participante(s)' +
+          (room.participantsLabel ? ' · ' + room.participantsLabel : '');
         left.appendChild(title);
         left.appendChild(meta);
+
+        const openHubBtn = document.createElement('button');
+        openHubBtn.type = 'button';
+        openHubBtn.className = 'btn btn--primary btn--sm tactile';
+        openHubBtn.textContent = '💬 Abrir chat';
+        openHubBtn.addEventListener('click', function () {
+          openAdminHubChatModal(room);
+        });
+
+        head.appendChild(left);
+        head.appendChild(openHubBtn);
+        row.appendChild(head);
+
+        const actions = document.createElement('div');
+        actions.className = 'user-row__actions';
 
         const papaiUserForLink = currentUsers.find(function (u) {
           return u.profileKind === 'papai';
         });
-        const openLink = document.createElement('a');
-        openLink.href =
+        const classicLink = document.createElement('a');
+        classicLink.href =
           './modulos/chat/chat.html?room=' +
           encodeURIComponent(room.id) +
           (papaiUserForLink ? '&uid=' + encodeURIComponent(papaiUserForLink.id) : '');
-        openLink.className = 'btn btn--primary btn--sm tactile';
-        openLink.textContent = 'Abrir chat';
+        classicLink.className = 'btn btn--secondary btn--sm tactile';
+        classicLink.textContent = 'Chat clássico';
+        actions.appendChild(classicLink);
 
-        head.appendChild(left);
-        head.appendChild(openLink);
-        row.appendChild(head);
-
-        if (!room.isFixed) {
-          const actions = document.createElement('div');
-          actions.className = 'user-row__actions';
-
+        if (!room.isSystemDefault) {
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
           editBtn.className = 'btn btn--secondary btn--sm tactile';
@@ -4882,6 +6535,8 @@
             if (adminRoomEditId) adminRoomEditId.value = room.id;
             if (adminRoomFormTitle) adminRoomFormTitle.textContent = 'Editar sala';
             if (adminRoomNameInput) adminRoomNameInput.value = room.defaultName || '';
+            if (adminRoomTypeSelect) adminRoomTypeSelect.value = room.isFixed ? 'fixa' : 'temporaria';
+            syncAdminRoomDurationVisibility();
             if (adminRoomPrivateCheck) adminRoomPrivateCheck.checked = Boolean(room.isPrivate);
             if (adminRoomMembersWrap) adminRoomMembersWrap.hidden = !room.isPrivate;
             if (adminRoomSubmitBtn) adminRoomSubmitBtn.textContent = 'Salvar alterações';
@@ -4889,24 +6544,53 @@
             refreshAdminChatRoomsMembers(room.invitedUserIds || room.participants || []);
             if (adminRoomForm) adminRoomForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           });
+          actions.appendChild(editBtn);
 
-          const simBtn = document.createElement('button');
-          simBtn.type = 'button';
-          simBtn.className = 'btn btn--secondary btn--sm tactile';
-          simBtn.textContent = '⏱️ Simular 6h';
-          simBtn.addEventListener('click', async function () {
-            try {
-              const chatRepo = global.QGChatRepository;
-              if (chatRepo && typeof chatRepo.simulateRoomEmpty6Hours === 'function') {
-                await chatRepo.simulateRoomEmpty6Hours(room.id);
-              } else {
-                await service.simulateRoomEmpty6Hours(room.id);
+          if (isClosed) {
+            const reopenBtn = document.createElement('button');
+            reopenBtn.type = 'button';
+            reopenBtn.className = 'btn btn--success btn--sm tactile';
+            reopenBtn.textContent = '🔄 Reativar';
+            reopenBtn.addEventListener('click', async function () {
+              try {
+                await service.reopenHubChatRoom(room.id, papaiUserForLink || { rank: 'General', profileKind: 'papai' });
+                showToast('Sala reativada!', 'success');
+              } catch (err) {
+                showToast((err && err.message) || 'Erro ao reativar sala.', 'error');
               }
-              showToast('Sala expirada (6h vazia) e arquivada no Histórico do Papai!', 'success');
-            } catch (err) {
-              showToast(err.message || 'Erro ao simular expiração.', 'error');
-            }
-          });
+            });
+            actions.appendChild(reopenBtn);
+          } else {
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'btn btn--secondary btn--sm tactile';
+            closeBtn.textContent = '⏹️ Encerrar';
+            closeBtn.addEventListener('click', async function () {
+              try {
+                await service.closeHubChatRoom(room.id, papaiUserForLink || { rank: 'General', profileKind: 'papai' });
+                showToast('Sala encerrada.', 'success');
+              } catch (err) {
+                showToast((err && err.message) || 'Erro ao encerrar sala.', 'error');
+              }
+            });
+            actions.appendChild(closeBtn);
+          }
+
+          if (!room.isFixed && !isClosed) {
+            const simBtn = document.createElement('button');
+            simBtn.type = 'button';
+            simBtn.className = 'btn btn--secondary btn--sm tactile';
+            simBtn.textContent = '⏱️ Expirar agora';
+            simBtn.addEventListener('click', async function () {
+              try {
+                await service.simulateRoomEmpty6Hours(room.id);
+                showToast('Sala expirada e arquivada no Histórico do Papai!', 'success');
+              } catch (err) {
+                showToast(err.message || 'Erro ao expirar sala.', 'error');
+              }
+            });
+            actions.appendChild(simBtn);
+          }
 
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
@@ -4920,11 +6604,10 @@
             }
             pendingDeleteRoomId = null;
             try {
+              await service.deleteChatRoom(room.id);
               const chatRepo = global.QGChatRepository;
               if (chatRepo && typeof chatRepo.deleteRoom === 'function') {
-                await chatRepo.deleteRoom(room.id);
-              } else {
-                await service.deleteChatRoom(room.id);
+                try { await chatRepo.deleteRoom(room.id); } catch (_) { /* ignore */ }
               }
               showToast('Sala removida.', 'success');
             } catch (err) {
@@ -4932,13 +6615,10 @@
               showToast((err && err.message) || 'Erro ao excluir sala.', 'error');
             }
           });
-
-          actions.appendChild(editBtn);
-          actions.appendChild(simBtn);
           actions.appendChild(delBtn);
-          row.appendChild(actions);
         }
 
+        row.appendChild(actions);
         adminChatRoomsList.appendChild(row);
       });
     }
@@ -4949,8 +6629,8 @@
       (adminChatHistoryCache || []).forEach(function (entry) {
         if (entry && entry.id) byRoomId.set(entry.id, entry);
       });
-      (adminChatRoomsCache || [])
-        .filter(function (r) { return !r.isFixed && r.status === 'expired'; })
+      getMergedAdminRooms()
+        .filter(function (r) { return !r.isFixed && (r.status === 'expired' || r.status === 'ended'); })
         .forEach(function (r) {
           if (!byRoomId.has(r.id)) byRoomId.set(r.id, r);
         });
@@ -5385,6 +7065,127 @@
       adminGalleryUserSelect.addEventListener('change', renderAdminUserGallery);
     }
 
+    function renderAdminTempMatches() {
+      const activeList = (adminTempMatchesCache || []).filter(function (m) {
+        return m && m.status !== 'encerrada';
+      });
+      if (navTempMatchesCountEl) {
+        navTempMatchesCountEl.textContent = String(activeList.length);
+      }
+      if (!adminTempMatchesList) return;
+      adminTempMatchesList.innerHTML = '';
+
+      if (activeList.length === 0) {
+        adminTempMatchesList.innerHTML =
+          '<p style="margin:0;font-size:13px;color:var(--text-muted);">Nenhuma partida temporária ativa ou em sala de espera no momento.</p>';
+        return;
+      }
+
+      const papaiUser = currentUsers.find(function (u) { return u.profileKind === 'papai'; }) || {
+        id: 'papai',
+        rank: 'General',
+        profileKind: 'papai',
+      };
+
+      activeList.forEach(function (match) {
+        const isStarted = match.status === 'em_andamento';
+        const row = document.createElement('div');
+        row.className = 'user-row';
+
+        const head = document.createElement('div');
+        head.className = 'user-row__head';
+        const left = document.createElement('div');
+        const title = document.createElement('h4');
+        title.className = 'user-row__name';
+        title.textContent =
+          '🎮 ' +
+          (match.titulo || match.jogoLabel || 'Partida') +
+          ' (' +
+          (isStarted ? 'Em andamento' : 'Aguardando') +
+          ')';
+        const meta = document.createElement('p');
+        meta.className = 'user-row__meta';
+        meta.textContent =
+          (match.jogoLabel || 'Quem Sou Eu') +
+          ' · ' +
+          (match.categoria || 'Misto') +
+          ' · Anfitrião: ' +
+          (match.criadorNome || 'Integrante') +
+          ' · Confirmados: ' +
+          (match.confirmadosIds || []).length +
+          ' · Na sala: ' +
+          (match.jogadoresAtivosIds || []).length;
+        left.appendChild(title);
+        left.appendChild(meta);
+
+        const openLink = document.createElement('a');
+        openLink.href =
+          'partida-temporaria.html?match=' +
+          encodeURIComponent(match.id) +
+          '&uid=' +
+          encodeURIComponent(papaiUser.id || 'papai');
+        openLink.className = 'btn btn--primary btn--sm tactile';
+        openLink.textContent = '👁️ Abrir página';
+
+        head.appendChild(left);
+        head.appendChild(openLink);
+        row.appendChild(head);
+
+        const actions = document.createElement('div');
+        actions.className = 'user-row__actions';
+
+        if (!isStarted) {
+          const startBtn = document.createElement('button');
+          startBtn.type = 'button';
+          startBtn.className = 'btn btn--success btn--sm tactile';
+          startBtn.textContent = '🚀 Iniciar partida';
+          startBtn.addEventListener('click', async function () {
+            try {
+              await service.startTempMatch(match.id, papaiUser);
+              showToast('Partida iniciada pelo Papai!', 'success');
+            } catch (err) {
+              showToast((err && err.message) || 'Erro ao iniciar partida.', 'error');
+            }
+          });
+          actions.appendChild(startBtn);
+        }
+
+        const endBtn = document.createElement('button');
+        endBtn.type = 'button';
+        endBtn.className = 'btn btn--danger-outline btn--sm tactile';
+        endBtn.textContent = '🗑️ Encerrar e excluir';
+        endBtn.addEventListener('click', async function () {
+          try {
+            await service.endAndDeleteTempMatch(match.id, papaiUser);
+            showToast('Partida encerrada e removida do Firestore.', 'success');
+          } catch (err) {
+            showToast((err && err.message) || 'Erro ao encerrar partida.', 'error');
+          }
+        });
+        actions.appendChild(endBtn);
+
+        row.appendChild(actions);
+        adminTempMatchesList.appendChild(row);
+      });
+    }
+
+    service.subscribeToChatRooms(function (rooms) {
+      adminHubRoomsCache = rooms || [];
+      renderAdminChatRooms();
+      renderAdminChatHistory();
+    });
+
+    service.subscribeToTempMatches(function (matches) {
+      adminTempMatchesCache = matches || [];
+      renderAdminTempMatches();
+    });
+    service.cleanupExpiredTempMatches();
+
+    service.subscribeToChatMessages(function (msgs) {
+      adminChatMessagesCache = msgs || [];
+      renderAdminChatHistory();
+    });
+
     const adminChatRepo = global.QGChatRepository;
     if (adminChatRepo && typeof adminChatRepo.subscribeRooms === 'function') {
       adminChatRepo.subscribeRooms(function (rooms) {
@@ -5392,8 +7193,7 @@
         renderAdminChatRooms();
         renderAdminChatHistory();
       });
-      adminChatRepo.subscribeMessages(function (msgs) {
-        adminChatMessagesCache = msgs || [];
+      adminChatRepo.subscribeMessages(function () {
         renderAdminChatHistory();
       });
       adminChatRepo.subscribeHistory(function (hist) {
@@ -5409,17 +7209,6 @@
         renderAdminUserGallery();
       });
     } else {
-      service.subscribeToChatRooms(function (rooms) {
-        adminChatRoomsCache = rooms || [];
-        renderAdminChatRooms();
-        renderAdminChatHistory();
-      });
-
-      service.subscribeToChatMessages(function (msgs) {
-        adminChatMessagesCache = msgs || [];
-        renderAdminChatHistory();
-      });
-
       service.subscribeToStickers(function (items) {
         adminStickersCache = items || [];
         renderAdminStickers();
@@ -6154,6 +7943,273 @@
 
 
   // =========================================================================
+  // 4B. Página Temporária de Partida (Etapa 3 — Placeholder & Auto-Limpeza)
+  // =========================================================================
+  function initTempMatchPage(service) {
+    const urlParams = new URLSearchParams(global.location.search || '');
+    const matchId = (urlParams.get('match') || '').trim();
+    const uidParam = (urlParams.get('uid') || '').trim();
+
+    const loadingCard = document.getElementById('temp-match-loading-card');
+    const endedCard = document.getElementById('temp-match-ended-card');
+    const endedTitle = document.getElementById('temp-match-ended-title');
+    const endedDesc = document.getElementById('temp-match-ended-desc');
+    const activeCard = document.getElementById('temp-match-active-card');
+
+    const gameBadge = document.getElementById('temp-match-game-badge');
+    const statusBadge = document.getElementById('temp-match-status-badge');
+    const titleEl = document.getElementById('temp-match-title');
+    const metaEl = document.getElementById('temp-match-meta');
+    const specsGrid = document.getElementById('temp-match-specs-grid');
+    const activeCountEl = document.getElementById('temp-match-active-count');
+    const activePlayersEl = document.getElementById('temp-match-active-players');
+    const confirmedSummaryEl = document.getElementById('temp-match-confirmed-summary');
+
+    const btnBack = document.getElementById('btn-temp-match-back');
+    const btnLeave = document.getElementById('btn-temp-match-leave');
+    const btnEnd = document.getElementById('btn-temp-match-end');
+
+    let currentUser = null;
+    let currentHubUsers = [];
+    let hasExited = false;
+    let enteredOnce = false;
+    let heartbeatTimer = null;
+
+    function showEndedState(customTitle, customDesc) {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+      if (loadingCard) loadingCard.hidden = true;
+      if (activeCard) activeCard.hidden = true;
+      if (endedCard) endedCard.hidden = false;
+      if (endedTitle && customTitle) endedTitle.textContent = customTitle;
+      if (endedDesc && customDesc) endedDesc.textContent = customDesc;
+    }
+
+    function resolveUserLabel(uid) {
+      const hu = (currentHubUsers || []).find(function (u) { return u.id === uid; });
+      if (hu) return hu.nome || hu.displayName || hu.username || uid;
+      if (currentUser && currentUser.id === uid) {
+        return currentUser.displayName || currentUser.username || uid;
+      }
+      return uid;
+    }
+
+    function renderActiveMatch(match) {
+      if (!match || match.status === 'encerrada') {
+        showEndedState(
+          'Partida encerrada ou removida',
+          'Todos os jogadores saíram ou quem criou a partida encerrou esta sessão. Não é mais possível reentrar.'
+        );
+        return;
+      }
+
+      if (loadingCard) loadingCard.hidden = true;
+      if (endedCard) endedCard.hidden = true;
+      if (activeCard) activeCard.hidden = false;
+
+      if (gameBadge) gameBadge.textContent = '🎮 ' + (match.jogoLabel || 'Quem Sou Eu');
+      if (statusBadge) {
+        statusBadge.textContent =
+          match.status === 'em_andamento' ? '🟢 Em andamento' : '⏳ Sala temporária aberta';
+      }
+      if (titleEl) titleEl.textContent = match.titulo || 'Partida no QG';
+      if (metaEl) {
+        metaEl.textContent =
+          'Criada por ' +
+          (match.criadorNome || 'Integrante') +
+          (match.origemSalaNome ? ' · Origem: ' + match.origemSalaNome : '');
+      }
+
+      if (specsGrid) {
+        specsGrid.innerHTML =
+          '<div class="temp-match-spec-item"><span class="temp-match-spec-item__label">Jogo</span><span class="temp-match-spec-item__value">' +
+          escapeHtml(match.jogoLabel || 'Quem Sou Eu') +
+          '</span></div>' +
+          '<div class="temp-match-spec-item"><span class="temp-match-spec-item__label">Categoria</span><span class="temp-match-spec-item__value">' +
+          escapeHtml(match.categoria || 'Misto') +
+          '</span></div>' +
+          '<div class="temp-match-spec-item"><span class="temp-match-spec-item__label">Rodadas</span><span class="temp-match-spec-item__value">' +
+          escapeHtml(String(match.rodadas || 5)) +
+          ' rodadas</span></div>' +
+          '<div class="temp-match-spec-item"><span class="temp-match-spec-item__label">Tempo/rodada</span><span class="temp-match-spec-item__value">' +
+          escapeHtml(String(match.tempoSegundos || 90)) +
+          's</span></div>';
+      }
+
+      const ativos = Array.isArray(match.jogadoresAtivosIds) ? match.jogadoresAtivosIds : [];
+      if (activeCountEl) {
+        activeCountEl.textContent = ativos.length + (ativos.length === 1 ? ' ativo' : ' ativos');
+      }
+
+      if (activePlayersEl) {
+        activePlayersEl.innerHTML = '';
+        if (ativos.length === 0) {
+          activePlayersEl.innerHTML =
+            '<p class="hub-empty-note">Aguardando entrada dos participantes...</p>';
+        } else {
+          ativos.forEach(function (uid) {
+            const hu = (currentHubUsers || []).find(function (u) { return u.id === uid; });
+            const name = resolveUserLabel(uid);
+            const card = document.createElement('div');
+            card.className = 'temp-match-player-card';
+
+            const av = document.createElement('div');
+            av.className = 'user-avatar-badge';
+            renderHubAvatar(av, hu || { nome: name, avatar: '🎮' });
+
+            const info = document.createElement('div');
+            info.className = 'temp-match-player-card__info';
+            const n = document.createElement('span');
+            n.className = 'temp-match-player-card__name';
+            n.textContent = name + (currentUser && uid === currentUser.id ? ' (Você)' : '');
+            const r = document.createElement('span');
+            r.className = 'temp-match-player-card__role';
+            r.textContent = uid === match.criadorId ? 'Anfitrião · Online aqui' : 'Online na partida';
+            info.appendChild(n);
+            info.appendChild(r);
+
+            card.appendChild(av);
+            card.appendChild(info);
+            activePlayersEl.appendChild(card);
+          });
+        }
+      }
+
+      if (confirmedSummaryEl) {
+        confirmedSummaryEl.innerHTML = '';
+        (match.confirmadosIds || []).forEach(function (uid) {
+          const chip = document.createElement('span');
+          chip.className = 'hub-game-chip';
+          chip.textContent = '✅ ' + resolveUserLabel(uid);
+          confirmedSummaryEl.appendChild(chip);
+        });
+      }
+
+      const isMaster = Boolean(
+        currentUser &&
+          (currentUser.rank === 'General' ||
+            currentUser.profileKind === 'papai' ||
+            (currentUser.permissions && currentUser.permissions.adminMaster))
+      );
+      if (btnEnd) {
+        btnEnd.hidden = !(currentUser && (match.criadorId === currentUser.id || isMaster));
+      }
+    }
+
+    async function exitMatchAndReturnToLobby() {
+      if (hasExited) {
+        global.location.href = 'lobby.html';
+        return;
+      }
+      hasExited = true;
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+      if (matchId && currentUser) {
+        try {
+          await service.leaveTempMatchPage(matchId, currentUser.id);
+        } catch (err) {
+          console.warn('[QG] Aviso ao sair da partida temporária:', err);
+        }
+      }
+      global.location.href = 'lobby.html';
+    }
+
+    if (btnBack) btnBack.addEventListener('click', exitMatchAndReturnToLobby);
+    if (btnLeave) btnLeave.addEventListener('click', exitMatchAndReturnToLobby);
+
+    if (btnEnd) {
+      btnEnd.addEventListener('click', async function () {
+        if (!matchId || !currentUser || hasExited) return;
+        hasExited = true;
+        if (heartbeatTimer) {
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = null;
+        }
+        try {
+          await service.endAndDeleteTempMatch(matchId, currentUser);
+          showToast('Partida encerrada e apagada!', 'success');
+        } catch (err) {
+          hasExited = false;
+          showToast((err && err.message) || 'Erro ao encerrar partida.', 'error');
+          return;
+        }
+        global.location.href = 'lobby.html';
+      });
+    }
+
+    global.addEventListener('pagehide', function () {
+      if (!hasExited && enteredOnce && matchId && currentUser) {
+        hasExited = true;
+        service.leaveTempMatchPage(matchId, currentUser.id);
+      }
+    });
+
+    if (!matchId) {
+      showEndedState(
+        'Partida não encontrada',
+        'Nenhum código de partida temporária foi informado. Volte ao Lobby para criar ou aceitar um convite.'
+      );
+      return;
+    }
+
+    (async function bootstrapTempMatch() {
+      if (uidParam) {
+        service.setSessionUserId(uidParam);
+      }
+      const sessionUser =
+        (uidParam && (await service.fetchUserByIdWithFallback(uidParam))) ||
+        (await service.getSessionUser());
+      if (!sessionUser || sessionUser.approvalStatus !== 'approved') {
+        showEndedState(
+          'Sessão necessária',
+          'Entre primeiro com seu perfil na tela inicial para acessar a partida temporária.'
+        );
+        return;
+      }
+      currentUser = sessionUser;
+
+      service.subscribeToHubUsers(function (list) {
+        currentHubUsers = list || [];
+      });
+
+      const entered = await service.enterTempMatchPage(matchId, currentUser);
+      if (!entered) {
+        showEndedState(
+          'Sessão encerrada ou indisponível',
+          'Esta partida temporária já foi encerrada, removida ou você não está na lista de convidados confirmados.'
+        );
+        return;
+      }
+
+      enteredOnce = true;
+      renderActiveMatch(entered);
+
+      heartbeatTimer = setInterval(function () {
+        if (!hasExited && currentUser) {
+          service.heartbeatTempMatch(matchId, currentUser.id);
+        }
+      }, 20000);
+
+      service.subscribeToTempMatches(function (matches) {
+        if (!enteredOnce || hasExited) return;
+        const found = (matches || []).find(function (m) { return m.id === matchId; });
+        if (!found || found.status === 'encerrada') {
+          showEndedState(
+            'Partida encerrada automaticamente',
+            'Todos os participantes saíram ou o anfitrião/Papai encerrou a sessão. Esta página não pode mais ser reaberta.'
+          );
+          return;
+        }
+        renderActiveMatch(found);
+      });
+    })();
+  }
+
+  // =========================================================================
   // 5. Controlador da Página de Validação (Versão mais recente no topo)
   // =========================================================================
   function initValidationPage(service) {
@@ -6251,7 +8307,7 @@
       (document.body && document.body.getAttribute('data-version-label')) ||
       (service.getLatestVersionLabel && service.getLatestVersionLabel()) ||
       service.buildVersion ||
-      'dev 3.6.3';
+      'dev 3.6.5';
     const currentVersionSlug = currentVersionLabel.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.-]/g, '');
     const currentVersionFileTag = currentVersionLabel.toLowerCase().replace(/\s+/g, '_');
 
@@ -6299,6 +8355,8 @@
           'etapa_3_partida_placeholder',
           'etapa_4_integracao_jogos',
           'dev_3_0',
+          'dev3_6_5_etapa3',
+          'dev3_6_4_etapa2',
           'dev3_6_3_etapa1',
           'dev3_6_2_plano_acao',
           'dev3_6_1_nav_export',
@@ -6425,10 +8483,22 @@
       return [
         {
           key: 'dev_3_0',
-          title: currentVersionLabel + ' — Etapa 1: Lobby do Perfil, Sininho, Amizades & Base dev 3.x',
-          subtitle: 'Entrega atual no topo · Lobby com bio editável, sininho em modal, perfil público, convites e base de perfis',
-          note: 'Atualização dev 3.6.3 (Etapa 1): implementado o Lobby do Perfil (bio "Quem sou eu", badge de tipo de perfil e atalhos dinâmicos por permissão), Sininho de Notificações em modal (limite 10 + "Exibir todas"), Lista de Amigos + Busca, camadinha de Perfil Público, Popup estilo Brawl Stars (som discreto online / camada imediata ao logar offline) e coleção hub_usuarios com os perfis base (master, filho, familia, brawl, comum), mantendo papai.html, validacao.html e Versão 1.0 congelada intactos.',
+          title: currentVersionLabel + ' — Etapa 3: Configuração de Partida, Convites & Página Temporária',
+          subtitle: 'Entrega atual no topo · Modal de partida em Jogos, convite exclusivo a amigos e espaço temporário com auto-limpeza',
+          note: 'Atualização dev 3.6.5 (Etapa 3): clicar em Jogos no Lobby (ou no botão Partida em uma sala) abre a camada/modal de configuração (Quem Sou Eu, título, categoria, rodadas e tempo) com seleção estrita de amigos confirmados; os convites (tipo convite_partida) disparam Sininho e popup Brawl Stars (som online / imediato offline) com sala de espera em tempo real e abertura automática de partida-temporaria.html ("em construção"), com remoção/exclusão automática no Firestore quando todos saem ou o anfitrião/Papai encerra no Admin.',
           subGroups: [
+            {
+              key: 'dev3_6_5_etapa3',
+              title: 'Módulo 3.6.5 — Etapa 3: Configuração de Partida, Convites & Página Temporária',
+              subtitle: 'Modal de configuração no Lobby, convites restritos a amigos, sala de espera e limpeza automática em hub_partidas_temp',
+              note: '',
+            },
+            {
+              key: 'dev3_6_4_etapa2',
+              title: 'Módulo 3.6.4 — Etapa 2: Salas de Chat (Fixas e Temporárias) & Convites',
+              subtitle: 'Meus Chats / Salas em tempo real (salas_chat / mensagens_chat), expiração temporária e convites entre amigos',
+              note: '',
+            },
             {
               key: 'dev3_6_3_etapa1',
               title: 'Módulo 3.6.3 — Etapa 1: Lobby do Perfil, Sininho, Amizades & Convites',
@@ -7197,6 +9267,7 @@
     else if (page === 'lobby') initLobbyPage(service);
     else if (page === 'profile') initProfilePage(service);
     else if (page === 'user') initUserPage(service);
+    else if (page === 'temp-match') initTempMatchPage(service);
     else if (page === 'validation') initValidationPage(service);
   });
 })(window);

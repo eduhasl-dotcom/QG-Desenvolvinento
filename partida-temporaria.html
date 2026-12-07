@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Partida Temporária — QG do Papai</title>
+    <meta
+      name="description"
+      content="Espaço temporário de partida do QG do Papai com participantes em tempo real e limpeza automática ao encerrar."
+    />
+    <link rel="icon" type="image/png" href="assets/imagens/logo-vertical.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.5" />
+    <script type="module" src="core/js/firebase-config.js?v=dev3.6.5"></script>
+    <script src="core/js/firebase-service.js?v=dev3.6.5" defer></script>
+    <script src="core/js/app.js?v=dev3.6.5" defer></script>
+  </head>
+  <body data-page="temp-match">
+    <main class="page-shell">
+      <header class="inner-topbar">
+        <button type="button" id="btn-temp-match-back" class="back-btn tactile">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          Lobby
+        </button>
+        <h1 class="inner-topbar__title">Partida Temporária</h1>
+        <img
+          src="assets/imagens/logo-vertical.png"
+          alt="QG do Papai"
+          class="inner-topbar__logo"
+        />
+      </header>
+
+      <!-- Estado de carregamento inicial -->
+      <section id="temp-match-loading-card" class="panel-card temp-match-card">
+        <h2 class="panel-card__title">Conectando ao espaço da partida...</h2>
+        <p class="panel-card__subtitle">
+          Validando convite e sincronizando participantes em tempo real.
+        </p>
+      </section>
+
+      <!-- Sessão encerrada / removida / bloqueada -->
+      <section id="temp-match-ended-card" class="panel-card temp-match-card temp-match-ended-card" hidden>
+        <div class="temp-match-ended-icon" aria-hidden="true">🔒</div>
+        <h2 id="temp-match-ended-title" class="panel-card__title">Sessão encerrada ou indisponível</h2>
+        <p id="temp-match-ended-desc" class="panel-card__subtitle">
+          Esta partida temporária já foi encerrada ou todos os participantes saíram. A sessão foi removida automaticamente e não permite nova entrada.
+        </p>
+        <div class="temp-match-actions">
+          <a href="lobby.html" class="btn btn--primary btn--full tactile">Voltar ao Lobby</a>
+        </div>
+      </section>
+
+      <!-- Espaço ativo da partida (Placeholder "em desenvolvimento / construção") -->
+      <section id="temp-match-active-card" class="panel-card temp-match-card" hidden>
+        <div class="temp-match-head">
+          <div class="temp-match-badges">
+            <span id="temp-match-game-badge" class="hub-room-badge hub-room-badge--fixed">🎮 Quem Sou Eu</span>
+            <span id="temp-match-status-badge" class="hub-room-badge hub-room-badge--temp">🟢 Em andamento</span>
+          </div>
+          <h2 id="temp-match-title" class="temp-match-title">Partida no QG</h2>
+          <p id="temp-match-meta" class="panel-card__subtitle">Configurando detalhes...</p>
+        </div>
+
+        <div class="temp-match-specs-grid" id="temp-match-specs-grid"></div>
+
+        <div class="temp-match-construction-box" role="status">
+          <div class="temp-match-construction-box__icon" aria-hidden="true">🚧</div>
+          <div class="temp-match-construction-box__content">
+            <h3 class="temp-match-construction-box__title">Jogo em desenvolvimento / em construção</h3>
+            <p class="temp-match-construction-box__text">
+              Este é o espaço temporário confirmado para a sua partida com seus amigos. Na próxima etapa do plano, a mecânica jogável completa (como <strong>Quem Sou Eu</strong>) será conectada exatamente aqui.
+            </p>
+            <p class="temp-match-construction-box__hint">
+              Limpeza automática ativa: quando todos os participantes saírem ou quem criou/Papai encerrar, esta partida é apagada automaticamente.
+            </p>
+          </div>
+        </div>
+
+        <div class="temp-match-players-section">
+          <div class="temp-match-players-section__head">
+            <h3 class="temp-match-section-title">Jogadores nesta sala agora</h3>
+            <span id="temp-match-active-count" class="hub-count-badge">0 ativos</span>
+          </div>
+          <div id="temp-match-active-players" class="temp-match-players-grid"></div>
+        </div>
+
+        <div class="temp-match-players-section">
+          <h3 class="temp-match-section-title">Participantes confirmados no convite</h3>
+          <div id="temp-match-confirmed-summary" class="temp-match-confirmed-chips"></div>
+        </div>
+
+        <div class="temp-match-actions">
+          <button type="button" id="btn-temp-match-leave" class="btn btn--secondary tactile">
+            🚪 Sair da partida
+          </button>
+          <button type="button" id="btn-temp-match-end" class="btn btn--danger-outline tactile" hidden>
+            🗑️ Encerrar e excluir partida
+          </button>
+        </div>
+      </section>
+
+      <footer class="compact-footer">
+        <div class="compact-footer__left">
+          <img
+            src="assets/imagens/logo-vertical.png"
+            alt="Logo QG do Papai"
+            class="footer-logo-compact"
+          />
+          <span>Feito com muito amor pelo Papai ❤️</span>
+        </div>
+        <span class="version-link version-link--static">dev 3.6.5</span>
+      </footer>
+    </main>
+
+    <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+  </body>
+</html>

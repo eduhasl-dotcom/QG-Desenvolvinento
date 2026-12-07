@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Validação dev 3.6.3 — QG do Papai</title>
+    <title>Validação dev 3.6.5 — QG do Papai</title>
     <meta
       name="description"
       content="Checklist modular em sanfonas independentes por área funcional, plano de ação por etapas, auditoria técnica do programador, ideias futuras e exportação completa em .MD/.TXT do QG do Papai."
@@ -15,10 +15,10 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.3" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.6.3"></script>
-    <script src="core/js/firebase-service.js?v=dev3.6.3" defer></script>
-    <script src="core/js/app.js?v=dev3.6.3" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.5" />
+    <script type="module" src="core/js/firebase-config.js?v=dev3.6.5"></script>
+    <script src="core/js/firebase-service.js?v=dev3.6.5" defer></script>
+    <script src="core/js/app.js?v=dev3.6.5" defer></script>
   </head>
   <body data-page="validation">
     <main class="page-shell">
@@ -30,7 +30,7 @@
           </svg>
           Voltar para Admin (Papai)
         </a>
-        <h1 class="inner-topbar__title">Validação · dev 3.6.3</h1>
+        <h1 class="inner-topbar__title">Validação · dev 3.6.5</h1>
         <img
           src="assets/imagens/logo-vertical.png"
           alt="QG do Papai"
@@ -81,7 +81,7 @@
         aria-label="Plano de Ação para o Próximo Passo"
       ></section>
 
-      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.6.3 no topo, MVP.1, Versão 2.0 e Versão 1.0 congelada) -->
+      <!-- Sanfonas Independentes por Versão e Área Funcional (dev 3.6.5 no topo, MVP.1, Versão 2.0 e Versão 1.0 congelada) -->
       <section
         id="qa-accordion-container"
         class="qa-accordion-stack"
@@ -134,7 +134,7 @@
             <div>
               <h2 class="qa-version-header__title">Auditoria do Programador (AI Studio)</h2>
               <p class="qa-version-header__sub">
-                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 07/12/2026 (dev 3.6.3)
+                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 07/12/2026 (dev 3.6.5)
               </p>
             </div>
             <div class="qa-version-header__right">
@@ -166,9 +166,34 @@
               <!-- 1. Implementado e funcionando -->
               <section class="qa-audit-card qa-audit-card--ok" aria-labelledby="audit-ok-title">
                 <h3 id="audit-ok-title" class="qa-audit-card__title">
-                  1. O que já está implementado e funcionando no código (dev 3.6.3)
+                  1. O que já está implementado e funcionando no código (dev 3.6.5)
                 </h3>
                 <ul class="qa-audit-list">
+                  <li>
+                    <strong>Etapa 3 — Configuração de Partida, Convite de Amigos e Página Temporária (dev 3.6.5):</strong>
+                    ao clicar em <em>🎮 Jogos</em> no <code>lobby.html</code> (ou em <em>🎮 Partida</em> dentro
+                    de uma sala), abre a camada de configuração (<em>Quem Sou Eu</em> e próximos jogos em
+                    breve) com convites restritos exclusivamente a amigos confirmados em
+                    <code>hub_amizades</code> e aviso claro + atalho para não-amigos; disparos em tempo real
+                    (<code>tipo: 'convite_partida'</code>) via Sininho e popup estilo Brawl Stars alimentam a
+                    sala de espera (<em>⏳ Aguardando</em> / <em>✅ Confirmou</em> / <em>✖ Recusou</em>); ao
+                    iniciar, os participantes entram em <code>partida-temporaria.html</code> (placeholder
+                    <em>"em construção"</em> com presença ao vivo), cuja coleção <code>hub_partidas_temp</code>
+                    é removida automaticamente do Firestore quando todos saem, o criador/Master encerra ou o
+                    tempo expira, com painel de supervisão dedicado em <code>papai.html</code>.
+                  </li>
+                  <li>
+                    <strong>Etapa 2 — Sistema de Salas de Chat (Fixas e Temporárias), Lista e Convites (dev 3.6.4):</strong>
+                    área <em>Meus Chats / Salas</em> no <code>lobby.html</code> sincronizada em tempo real via
+                    <code>onSnapshot</code> nas coleções <code>salas_chat</code> e <code>mensagens_chat</code>;
+                    criação de sala fixa ou temporária respeitando as permissões do perfil
+                    (<code>criarSalaFixa</code>, <code>criarSalaTemporaria</code>, <code>acessoTotalMaster</code>),
+                    expiração automática de salas temporárias por inatividade (<code>expiresAtMs</code>) ou abandono,
+                    convites de sala (<code>tipo: 'convite_sala'</code>) restritos exclusivamente a amigos confirmados
+                    em <code>hub_amizades</code> com aviso claro para não-amigos, integração completa com Sininho e
+                    popup estilo Brawl Stars (aceitar entra na sala, recusar encerra o convite), e visão total de todas
+                    as salas no painel Master (<code>papai.html</code>).
+                  </li>
                   <li>
                     <strong>Etapa 1 — Lobby do Perfil, Sininho, Amigos, Perfil Público e Base de Perfis (dev 3.6.3):</strong>
                     coleções <code>hub_usuarios</code>, <code>hub_amizades</code> e
@@ -424,7 +449,7 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <span class="version-link version-link--static">dev 3.6.3</span>
+        <span class="version-link version-link--static">dev 3.6.5</span>
       </footer>
     </main>
 

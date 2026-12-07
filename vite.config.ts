@@ -75,6 +75,7 @@ export default defineConfig(() => {
           chatModule: path.resolve(__dirname, 'modulos/chat/chat.html'),
           validacao: path.resolve(__dirname, 'validacao.html'),
           salaDeComando: path.resolve(__dirname, 'sala-de-comando.html'),
+          partidaTemporaria: path.resolve(__dirname, 'partida-temporaria.html'),
         },
       },
     },

@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6.3)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6.5)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
@@ -15,6 +15,7 @@
     HUB_USERS: 'qgdopapai_v2_hub_usuarios',
     HUB_FRIENDSHIPS: 'qgdopapai_v2_hub_amizades',
     HUB_NOTIFICATIONS: 'qgdopapai_v2_hub_notificacoes',
+    HUB_TEMP_MATCHES: 'qgdopapai_v2_hub_partidas_temp',
     DEFAULT_GALLERY: 'qgdopapai_v2_galeria_padrao',
     ALERTS: 'qgdopapai_v2_alertas',
     PRESENCE: 'qgdopapai_v2_presenca',
@@ -29,11 +30,13 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const LATEST_DEV_SUBVERSION = '3.6.3';
+  const LATEST_DEV_SUBVERSION = '3.6.5';
   const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
   const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+  const DEFAULT_TEMP_ROOM_INACTIVITY_MS = 2 * 60 * 60 * 1000;
+  const TEMP_MATCH_INACTIVITY_MS = 30 * 60 * 1000;
 
   const FIRESTORE_COLLECTIONS = {
     CONFIG: 'qg_config',
@@ -41,6 +44,7 @@
     HUB_USERS: 'hub_usuarios',
     HUB_FRIENDSHIPS: 'hub_amizades',
     HUB_NOTIFICATIONS: 'hub_notificacoes',
+    HUB_TEMP_MATCHES: 'hub_partidas_temp',
     RANKS: 'patentes',
     DEFAULT_GALLERY: 'galeria_padrao',
     ALERTS: 'alertas_qg',
@@ -473,7 +477,7 @@
         verAtividadeCasa: true,
         verFinanceiro: true,
         criarSalaFixa: false,
-        criarSalaTemporaria: Boolean(perms.createRooms),
+        criarSalaTemporaria: perms.createRooms !== false,
       };
     }
     if (tipo === 'familia') {
@@ -663,7 +667,9 @@
     {
       id: 'sala_familia',
       slug: 'familia',
+      tipoSala: 'fixa',
       isFixed: true,
+      isSystemDefault: true,
       isPrivate: false,
       isActive: false,
       status: 'active',
@@ -672,11 +678,20 @@
       participantsLabel: 'Papai, Miguel e Sophia',
       visibleTo: ['papai', 'miguel', 'sophia'],
       invitedUserIds: [],
+      pendingInviteUserIds: [],
       approvedVisitorIds: [],
       joinRequests: [],
       activeMembers: [],
       emptySince: null,
+      tempInactivityMs: 0,
+      lastActivityAtMs: 0,
+      lastMessageAtMs: 0,
+      lastMessageText: '',
+      lastMessageSenderName: '',
+      expiresAtMs: null,
       expiredAt: null,
+      endedAt: null,
+      endedReason: '',
       createdById: 'papai',
       createdByName: 'Papai',
       createdAt: '2026-01-01T10:00:00.000Z',
@@ -689,7 +704,9 @@
     {
       id: 'sala_miguel',
       slug: 'miguel',
+      tipoSala: 'fixa',
       isFixed: true,
+      isSystemDefault: true,
       isPrivate: false,
       isActive: false,
       status: 'active',
@@ -698,11 +715,20 @@
       participantsLabel: 'Papai e Miguel',
       visibleTo: ['papai', 'miguel'],
       invitedUserIds: [],
+      pendingInviteUserIds: [],
       approvedVisitorIds: [],
       joinRequests: [],
       activeMembers: [],
       emptySince: null,
+      tempInactivityMs: 0,
+      lastActivityAtMs: 0,
+      lastMessageAtMs: 0,
+      lastMessageText: '',
+      lastMessageSenderName: '',
+      expiresAtMs: null,
       expiredAt: null,
+      endedAt: null,
+      endedReason: '',
       createdById: 'papai',
       createdByName: 'Papai',
       createdAt: '2026-01-01T10:00:00.000Z',
@@ -714,7 +740,9 @@
     {
       id: 'sala_sophia',
       slug: 'sophia',
+      tipoSala: 'fixa',
       isFixed: true,
+      isSystemDefault: true,
       isPrivate: false,
       isActive: false,
       status: 'active',
@@ -723,11 +751,20 @@
       participantsLabel: 'Papai e Sophia',
       visibleTo: ['papai', 'sophia'],
       invitedUserIds: [],
+      pendingInviteUserIds: [],
       approvedVisitorIds: [],
       joinRequests: [],
       activeMembers: [],
       emptySince: null,
+      tempInactivityMs: 0,
+      lastActivityAtMs: 0,
+      lastMessageAtMs: 0,
+      lastMessageText: '',
+      lastMessageSenderName: '',
+      expiresAtMs: null,
       expiredAt: null,
+      endedAt: null,
+      endedReason: '',
       createdById: 'papai',
       createdByName: 'Papai',
       createdAt: '2026-01-01T10:00:00.000Z',
@@ -737,6 +774,119 @@
       },
     },
   ];
+
+  function normalizeChatRoom(raw, existingOptional) {
+    const base = existingOptional && typeof existingOptional === 'object' ? existingOptional : {};
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const merged = Object.assign({}, base, src);
+    const tipoSala =
+      merged.tipoSala === 'fixa' || merged.isFixed === true ? 'fixa' : 'temporaria';
+    const isFixed = tipoSala === 'fixa';
+    const isSystemDefault = Boolean(
+      merged.isSystemDefault ||
+        merged.id === 'sala_familia' ||
+        merged.id === 'sala_miguel' ||
+        merged.id === 'sala_sophia'
+    );
+    const createdMs = merged.createdAt ? Date.parse(merged.createdAt) || Date.now() : Date.now();
+    const lastActivityMs = Number(merged.lastActivityAtMs) || Number(merged.lastMessageAtMs) || createdMs;
+    const tempInactivityMs = isFixed
+      ? 0
+      : Number(merged.tempInactivityMs) || DEFAULT_TEMP_ROOM_INACTIVITY_MS;
+    const expiresAtMs = isFixed
+      ? null
+      : Number(merged.expiresAtMs) || lastActivityMs + tempInactivityMs;
+
+    return Object.assign({}, merged, {
+      id: String(merged.id || generateId('sala')),
+      tipoSala: tipoSala,
+      isFixed: isFixed,
+      isSystemDefault: isSystemDefault,
+      isPrivate: Boolean(merged.isPrivate),
+      status: merged.status || 'active',
+      defaultName: String(merged.defaultName || 'Sala de Chat').trim(),
+      participants: Array.isArray(merged.participants) ? merged.participants.slice() : [],
+      visibleTo: Array.isArray(merged.visibleTo) ? merged.visibleTo.slice() : [],
+      invitedUserIds: Array.isArray(merged.invitedUserIds) ? merged.invitedUserIds.slice() : [],
+      pendingInviteUserIds: Array.isArray(merged.pendingInviteUserIds)
+        ? merged.pendingInviteUserIds.slice()
+        : [],
+      approvedVisitorIds: Array.isArray(merged.approvedVisitorIds)
+        ? merged.approvedVisitorIds.slice()
+        : [],
+      joinRequests: Array.isArray(merged.joinRequests) ? merged.joinRequests.slice() : [],
+      activeMembers: Array.isArray(merged.activeMembers) ? merged.activeMembers.slice() : [],
+      tempInactivityMs: tempInactivityMs,
+      lastActivityAtMs: lastActivityMs,
+      lastMessageAtMs: Number(merged.lastMessageAtMs) || 0,
+      lastMessageText: String(merged.lastMessageText || ''),
+      lastMessageSenderName: String(merged.lastMessageSenderName || ''),
+      expiresAtMs: expiresAtMs,
+      endedReason: String(merged.endedReason || ''),
+    });
+  }
+
+  function mergeChatRoomsWithDefaults(rawList) {
+    const saved = Array.isArray(rawList) ? rawList.filter(Boolean) : [];
+    const byId = new Map();
+    saved.forEach(function (r) {
+      if (r && r.id) byId.set(r.id, r);
+    });
+    const fixedMerged = DEFAULT_CHAT_ROOMS.map(function (def) {
+      const existing = byId.get(def.id);
+      return normalizeChatRoom(existing ? Object.assign({}, def, existing) : def);
+    });
+    const extras = saved
+      .filter(function (r) {
+        return r && r.id && !DEFAULT_CHAT_ROOMS.some(function (def) { return def.id === r.id; });
+      })
+      .map(function (r) {
+        return normalizeChatRoom(r);
+      });
+    return fixedMerged.concat(extras);
+  }
+
+  function normalizeTempMatch(raw, existingOptional) {
+    const base = existingOptional && typeof existingOptional === 'object' ? existingOptional : {};
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const merged = Object.assign({}, base, src);
+    const createdAtMs =
+      Number(merged.createdAtMs) ||
+      (merged.createdAt ? Date.parse(merged.createdAt) || Date.now() : Date.now());
+    const ultimaAtividadeMs = Number(merged.ultimaAtividadeMs) || createdAtMs;
+    const rawHeartbeats =
+      merged.heartbeats && typeof merged.heartbeats === 'object' ? merged.heartbeats : {};
+
+    return Object.assign({}, merged, {
+      id: String(merged.id || generateId('match')),
+      jogo: String(merged.jogo || 'quem_sou_eu'),
+      jogoLabel: String(merged.jogoLabel || 'Quem Sou Eu'),
+      titulo: String(merged.titulo || 'Partida no QG').trim(),
+      categoria: String(merged.categoria || 'Misto').trim(),
+      rodadas: Math.max(1, Number(merged.rodadas) || 5),
+      tempoSegundos: Math.max(30, Number(merged.tempoSegundos) || 90),
+      criadorId: String(merged.criadorId || ''),
+      criadorNome: String(merged.criadorNome || 'Integrante'),
+      origemSalaId: String(merged.origemSalaId || ''),
+      origemSalaNome: String(merged.origemSalaNome || ''),
+      status:
+        merged.status === 'em_andamento' || merged.status === 'encerrada'
+          ? merged.status
+          : 'aguardando',
+      convidadosIds: Array.isArray(merged.convidadosIds) ? merged.convidadosIds.slice() : [],
+      pendentesIds: Array.isArray(merged.pendentesIds) ? merged.pendentesIds.slice() : [],
+      confirmadosIds: Array.isArray(merged.confirmadosIds) ? merged.confirmadosIds.slice() : [],
+      recusadosIds: Array.isArray(merged.recusadosIds) ? merged.recusadosIds.slice() : [],
+      jogadoresAtivosIds: Array.isArray(merged.jogadoresAtivosIds)
+        ? merged.jogadoresAtivosIds.slice()
+        : [],
+      heartbeats: Object.assign({}, rawHeartbeats),
+      createdAtMs: createdAtMs,
+      ultimaAtividadeMs: ultimaAtividadeMs,
+      expiresAtMs: Number(merged.expiresAtMs) || createdAtMs + TEMP_MATCH_INACTIVITY_MS,
+      iniciadaEmMs: Number(merged.iniciadaEmMs) || 0,
+    });
+  }
 
   const DEFAULT_STICKERS = [
     // Camada Neutro (todos os perfis)
@@ -1382,7 +1532,7 @@
       subversion: 'Etapa 2',
       title: 'Lista de chats/salas do usuário e criação conforme permissão',
       description: 'Lista de chats/salas do usuário e criação de novas salas conforme permissão.',
-      status: 'pending',
+      status: 'ok',
       note: '',
     },
     {
@@ -1393,7 +1543,7 @@
       subversion: 'Etapa 2',
       title: 'Diferenciação entre salas fixas e salas temporárias com expiração',
       description: 'Diferenciação entre salas fixas e salas temporárias (que expiram/somem quando encerradas ou após tempo sem atividade).',
-      status: 'pending',
+      status: 'ok',
       note: '',
     },
     {
@@ -1404,7 +1554,7 @@
       subversion: 'Etapa 2',
       title: 'Convite para salas de chat via fluxo de notificação/aceite',
       description: 'Convite para salas de chat usando o fluxo de notificação/aceite.',
-      status: 'pending',
+      status: 'ok',
       note: '',
     },
     {
@@ -1415,7 +1565,7 @@
       subversion: 'Etapa 3',
       title: 'Camada/modal de configuração da partida e convite aos amigos',
       description: 'Camada/modal de configuração da partida (ex.: Quem Sou Eu) e convite aos amigos da lista.',
-      status: 'pending',
+      status: 'ok',
       note: '',
     },
     {
@@ -1426,7 +1576,7 @@
       subversion: 'Etapa 3',
       title: 'Página/espaço temporário "em construção" com limpeza automática',
       description: 'Ao iniciar e com confirmação dos convidados, abrir página/espaço temporário exibindo aviso de "em construção" (com remoção/limpeza automática quando todos saírem ou encerrarem), deixando a mecânica completa do jogo para depois.',
-      status: 'pending',
+      status: 'ok',
       note: '',
     },
     {
@@ -1437,6 +1587,76 @@
       subversion: 'Etapa 4',
       title: 'Conectar Quem Sou Eu e jogos prontos, evoluir moderação e escalonamento',
       description: 'Conectar o jogo Quem Sou Eu (e demais jogos já criados) no lugar do aviso de "em construção", evoluir moderação de chat e revisar escalonamento.',
+      status: 'pending',
+      note: '',
+    },
+
+    // --- dev 3.6.5 — Etapa 3: Configuração de Partida, Convites a Amigos & Página Temporária ---
+    {
+      id: 'dev3_6_5_etapa3_config_amigos',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_5_etapa3',
+      subversion: '3.6.5',
+      title: '[dev 3.6.5] Modal de configuração da partida em Jogos e bloqueio de convite para não-amigos',
+      description: 'Confere abertura da camada/modal ao clicar em Jogos no Lobby, escolha do jogo (Quem Sou Eu), categoria/rodadas e restrição exclusiva a amigos confirmados.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_6_5_etapa3_convites_espera',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_5_etapa3',
+      subversion: '3.6.5',
+      title: '[dev 3.6.5] Convite de partida (popup com som online / login offline, Sininho) e sala de espera',
+      description: 'Confere notificação tipo convite_partida no Sininho e popup estilo Brawl Stars, perfil público clicável, confirmação em tempo real e botão Iniciar partida.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_6_5_etapa3_pagina_limpeza_admin',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_5_etapa3',
+      subversion: '3.6.5',
+      title: '[dev 3.6.5] Página temporária "em construção", remoção automática ao sair e gestão em papai.html',
+      description: 'Confere abertura de partida-temporaria.html com participantes ao vivo, aviso em desenvolvimento, exclusão do doc no Firestore quando todos saem/encerram e bloqueio de reentrada.',
+      status: 'pending',
+      note: '',
+    },
+
+    // --- dev 3.6.4 — Etapa 2: Sistema de Salas de Chat (Fixas e Temporárias) e Convites ---
+    {
+      id: 'dev3_6_4_etapa2_lista_salas',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_4_etapa2',
+      subversion: '3.6.4',
+      title: '[dev 3.6.4] Visão "Meus Chats / Salas" no Lobby e chat em tempo real via onSnapshot',
+      description: 'Confere a abertura de Meus Chats / Salas ao clicar em Chats / Salas no Lobby, cards com tipo (Fixa/Temporária), participantes, atividade recente e conversa em tempo real via Firestore.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_6_4_etapa2_fixas_temporarias',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_4_etapa2',
+      subversion: '3.6.4',
+      title: '[dev 3.6.4] Criação de Salas Fixas e Temporárias com expiração e controle Master no Admin',
+      description: 'Confere criação por permissão (criarSalaFixa / criarSalaTemporaria), encerramento automático de temporárias por inatividade/abandono e gestão completa (fixas e temporárias) em papai.html.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev3_6_4_etapa2_convites_amigos',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_4_etapa2',
+      subversion: '3.6.4',
+      title: '[dev 3.6.4] Convite de sala restrito a amigos + popup com som (online) / login (offline) e Sininho',
+      description: 'Confere bloqueio de convite para não-amigos com aviso para pedir amizade, notificação tipo convite_sala no Sininho, popup estilo Brawl Stars ao vivo/offline e entrada imediata na sala ao aceitar.',
       status: 'pending',
       note: '',
     },
@@ -1769,6 +1989,7 @@
     if (collectionName === FIRESTORE_COLLECTIONS.HUB_USERS) return STORAGE_KEYS.HUB_USERS;
     if (collectionName === FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS) return STORAGE_KEYS.HUB_FRIENDSHIPS;
     if (collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS) return STORAGE_KEYS.HUB_NOTIFICATIONS;
+    if (collectionName === FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES) return STORAGE_KEYS.HUB_TEMP_MATCHES;
     if (collectionName === FIRESTORE_COLLECTIONS.RANKS) return STORAGE_KEYS.RANKS;
     if (collectionName === FIRESTORE_COLLECTIONS.DEFAULT_GALLERY) return STORAGE_KEYS.DEFAULT_GALLERY;
     if (collectionName === FIRESTORE_COLLECTIONS.ALERTS) return STORAGE_KEYS.ALERTS;
@@ -1866,6 +2087,9 @@
     }
     if (!global.localStorage.getItem(STORAGE_KEYS.HUB_NOTIFICATIONS)) {
       safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+    }
+    if (!global.localStorage.getItem(STORAGE_KEYS.HUB_TEMP_MATCHES)) {
+      safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, []);
     }
     if (!global.localStorage.getItem(STORAGE_KEYS.DEFAULT_GALLERY)) {
       safeWrite(STORAGE_KEYS.DEFAULT_GALLERY, DEFAULT_GALLERY);
@@ -2188,6 +2412,8 @@
             safeWrite(STORAGE_KEYS.HUB_FRIENDSHIPS, remoteList);
           } else if (collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS) {
             safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, remoteList);
+          } else if (collectionName === FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES) {
+            safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, remoteList.map(normalizeTempMatch));
           } else if (collectionName === FIRESTORE_COLLECTIONS.RANKS && remoteList.length > 0) {
             safeWrite(STORAGE_KEYS.RANKS, mergeRanksWithDefaults(remoteList));
           } else if (collectionName === FIRESTORE_COLLECTIONS.VALIDATION_LOGS && remoteList.length > 0) {
@@ -2297,6 +2523,20 @@
         await Promise.all(
           seedHub.map(function (hu) {
             return db.collection(FIRESTORE_COLLECTIONS.HUB_USERS).doc(hu.id).set(sanitizeForFirestore(hu), { merge: true });
+          })
+        );
+      }
+
+      const roomsSnap = await withFirestoreTimeout(
+        db.collection(FIRESTORE_COLLECTIONS.CHAT_ROOMS).limit(1).get(),
+        2500,
+        'Timeout ao verificar salas_chat.'
+      );
+      if (roomsSnap.empty) {
+        const seedRooms = mergeChatRoomsWithDefaults(safeRead(STORAGE_KEYS.CHAT_ROOMS, DEFAULT_CHAT_ROOMS));
+        await Promise.all(
+          seedRooms.map(function (rm) {
+            return db.collection(FIRESTORE_COLLECTIONS.CHAT_ROOMS).doc(rm.id).set(sanitizeForFirestore(rm), { merge: true });
           })
         );
       }
@@ -2485,6 +2725,57 @@
         console.warn('[QGDataService] Snapshot hub_notificacoes:', err);
       }
     );
+
+    db.collection(FIRESTORE_COLLECTIONS.CHAT_ROOMS).onSnapshot(
+      function (snap) {
+        const remoteList = [];
+        snap.forEach(function (d) {
+          remoteList.push(Object.assign({ id: d.id }, d.data()));
+        });
+        const merged = mergeChatRoomsWithDefaults(remoteList);
+        safeWrite(STORAGE_KEYS.CHAT_ROOMS, merged);
+        notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, merged);
+      },
+      function (err) {
+        console.warn('[QGDataService] Snapshot salas_chat:', err);
+      }
+    );
+
+    db.collection(FIRESTORE_COLLECTIONS.CHAT_MESSAGES).onSnapshot(
+      function (snap) {
+        const remoteList = [];
+        snap.forEach(function (d) {
+          remoteList.push(Object.assign({ id: d.id }, d.data()));
+        });
+        remoteList.sort(function (a, b) {
+          const tA = Number(a && a.createdAtMs) || Date.parse((a && a.createdAt) || '') || 0;
+          const tB = Number(b && b.createdAtMs) || Date.parse((b && b.createdAt) || '') || 0;
+          return tA - tB;
+        });
+        safeWrite(STORAGE_KEYS.CHAT_MESSAGES, remoteList);
+        notify(FIRESTORE_COLLECTIONS.CHAT_MESSAGES, remoteList);
+      },
+      function (err) {
+        console.warn('[QGDataService] Snapshot mensagens_chat:', err);
+      }
+    );
+
+    db.collection(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES).onSnapshot(
+      function (snap) {
+        const remoteList = [];
+        snap.forEach(function (d) {
+          remoteList.push(normalizeTempMatch(Object.assign({ id: d.id }, d.data())));
+        });
+        remoteList.sort(function (a, b) {
+          return (Number(b && b.createdAtMs) || 0) - (Number(a && a.createdAtMs) || 0);
+        });
+        safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, remoteList);
+        notify(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, remoteList);
+      },
+      function (err) {
+        console.warn('[QGDataService] Snapshot hub_partidas_temp:', err);
+      }
+    );
   }
 
   ensureSeedData();
@@ -2510,6 +2801,11 @@
         notify(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS, safeRead(STORAGE_KEYS.HUB_FRIENDSHIPS, []));
       } else if (event.key === STORAGE_KEYS.HUB_NOTIFICATIONS) {
         notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []));
+      } else if (event.key === STORAGE_KEYS.HUB_TEMP_MATCHES) {
+        notify(
+          FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES,
+          safeRead(STORAGE_KEYS.HUB_TEMP_MATCHES, []).map(normalizeTempMatch)
+        );
       } else if (event.key === STORAGE_KEYS.DEFAULT_GALLERY) {
         notify(FIRESTORE_COLLECTIONS.DEFAULT_GALLERY, safeRead(STORAGE_KEYS.DEFAULT_GALLERY, DEFAULT_GALLERY));
       } else if (event.key === STORAGE_KEYS.ALERTS) {
@@ -2625,6 +2921,7 @@
         collectionName === FIRESTORE_COLLECTIONS.HUB_USERS ||
         collectionName === FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS ||
         collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS ||
+        collectionName === FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES ||
         collectionName === FIRESTORE_COLLECTIONS.RANKS ||
         collectionName === FIRESTORE_COLLECTIONS.DEFAULT_GALLERY ||
         collectionName === FIRESTORE_COLLECTIONS.ALERTS ||
@@ -2649,6 +2946,11 @@
       if (collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS) {
         return safeRead(key, []);
       }
+      if (collectionName === FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES) {
+        return (safeRead(key, []) || []).map(normalizeTempMatch).sort(function (a, b) {
+          return (Number(b && b.createdAtMs) || 0) - (Number(a && a.createdAtMs) || 0);
+        });
+      }
       if (collectionName === FIRESTORE_COLLECTIONS.RANKS) {
         return mergeRanksWithDefaults(safeRead(key, []));
       }
@@ -2656,8 +2958,17 @@
       if (collectionName === FIRESTORE_COLLECTIONS.ALERTS) return safeRead(key, DEFAULT_ALERTS);
       if (collectionName === FIRESTORE_COLLECTIONS.PRESENCE) return prunePresence(safeRead(key, []));
       if (collectionName === FIRESTORE_COLLECTIONS.INVITES) return safeRead(key, []);
-      if (collectionName === FIRESTORE_COLLECTIONS.CHAT_ROOMS) return safeRead(key, DEFAULT_CHAT_ROOMS);
-      if (collectionName === FIRESTORE_COLLECTIONS.CHAT_MESSAGES) return safeRead(key, []);
+      if (collectionName === FIRESTORE_COLLECTIONS.CHAT_ROOMS) {
+        return mergeChatRoomsWithDefaults(safeRead(key, DEFAULT_CHAT_ROOMS));
+      }
+      if (collectionName === FIRESTORE_COLLECTIONS.CHAT_MESSAGES) {
+        const msgs = safeRead(key, []);
+        return (Array.isArray(msgs) ? msgs : []).slice().sort(function (a, b) {
+          const tA = Number(a && a.createdAtMs) || Date.parse((a && a.createdAt) || '') || 0;
+          const tB = Number(b && b.createdAtMs) || Date.parse((b && b.createdAt) || '') || 0;
+          return tA - tB;
+        });
+      }
       if (collectionName === FIRESTORE_COLLECTIONS.STICKERS) return safeRead(key, DEFAULT_STICKERS);
       if (collectionName === FIRESTORE_COLLECTIONS.MEDIA_LIBRARY) return safeRead(key, []);
       if (collectionName === FIRESTORE_COLLECTIONS.VALIDATION_LOGS) return mergeValidationWithDefaults(safeRead(key, DEFAULT_VALIDATION_ITEMS));
@@ -3334,6 +3645,7 @@
       const nextStatus = accept ? 'aceito' : 'recusado';
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();
+      const actorId = (actingUser && actingUser.id) || notif.destinatarioId || '';
       const actorName =
         (actingUser && (actingUser.nome || actingUser.displayName || actingUser.username)) ||
         notif.destinatarioNome ||
@@ -3374,6 +3686,87 @@
         notify(FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS, nextFriendships);
       }
 
+      let updatedRoom = null;
+      if ((notif.tipo === 'convite_sala' || notif.tipo === 'chat') && notif.salaId && actorId) {
+        const rooms = await this.getChatRooms();
+        const rIdx = rooms.findIndex(function (r) { return r.id === notif.salaId; });
+        if (rIdx !== -1) {
+          const targetRoom = normalizeChatRoom(rooms[rIdx]);
+          if (accept && (targetRoom.status === 'expired' || targetRoom.status === 'ended')) {
+            throw new Error('Esta sala temporária já foi encerrada ou expirou.');
+          }
+          const pendingInviteUserIds = targetRoom.pendingInviteUserIds.filter(function (uid) {
+            return uid !== actorId;
+          });
+          const participants = targetRoom.participants.slice();
+          const invitedUserIds = targetRoom.invitedUserIds.slice();
+          const approvedVisitorIds = targetRoom.approvedVisitorIds.slice();
+
+          if (accept) {
+            if (participants.indexOf(actorId) === -1) participants.push(actorId);
+            if (approvedVisitorIds.indexOf(actorId) === -1) approvedVisitorIds.push(actorId);
+            if (targetRoom.isPrivate && invitedUserIds.indexOf(actorId) === -1) {
+              invitedUserIds.push(actorId);
+            }
+          }
+
+          updatedRoom = Object.assign({}, targetRoom, {
+            pendingInviteUserIds: pendingInviteUserIds,
+            participants: participants,
+            invitedUserIds: invitedUserIds,
+            approvedVisitorIds: approvedVisitorIds,
+            isActive: accept ? true : targetRoom.isActive,
+            lastActivityAtMs: accept ? nowMs : targetRoom.lastActivityAtMs,
+            expiresAtMs:
+              accept && !targetRoom.isFixed
+                ? nowMs + (targetRoom.tempInactivityMs || DEFAULT_TEMP_ROOM_INACTIVITY_MS)
+                : targetRoom.expiresAtMs,
+            updatedAt: nowIso,
+          });
+          rooms[rIdx] = updatedRoom;
+          safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
+          notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+        }
+      }
+
+      let updatedTempMatch = null;
+      if ((notif.tipo === 'convite_partida' || notif.tipo === 'jogo') && notif.partidaId && actorId) {
+        const matches = await this.getTempMatches();
+        const mIdx = matches.findIndex(function (m) { return m.id === notif.partidaId; });
+        if (mIdx === -1) {
+          if (accept) {
+            throw new Error('Esta partida temporária já foi encerrada ou removida.');
+          }
+        } else {
+          const targetMatch = normalizeTempMatch(matches[mIdx]);
+          if (accept && targetMatch.status === 'encerrada') {
+            throw new Error('Esta partida temporária já foi encerrada.');
+          }
+          const nextPendentes = targetMatch.pendentesIds.filter(function (uid) { return uid !== actorId; });
+          const nextConfirmados = targetMatch.confirmadosIds.slice();
+          const nextRecusados = targetMatch.recusadosIds.filter(function (uid) { return uid !== actorId; });
+
+          if (accept) {
+            if (nextConfirmados.indexOf(actorId) === -1) nextConfirmados.push(actorId);
+          } else {
+            if (nextRecusados.indexOf(actorId) === -1) nextRecusados.push(actorId);
+          }
+
+          updatedTempMatch = normalizeTempMatch(
+            Object.assign({}, targetMatch, {
+              pendentesIds: nextPendentes,
+              confirmadosIds: nextConfirmados,
+              recusadosIds: nextRecusados,
+              ultimaAtividadeMs: nowMs,
+              updatedAt: nowIso,
+            })
+          );
+          matches[mIdx] = updatedTempMatch;
+          safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, matches);
+          notify(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, matches);
+        }
+      }
+
       const notifications = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
       let updatedNotif = null;
       const nextNotifications = notifications.map(function (n) {
@@ -3410,6 +3803,57 @@
           updatedAt: nowIso,
         };
         nextNotifications.push(feedbackNotif);
+      } else if ((notif.tipo === 'convite_sala' || notif.tipo === 'chat') && notif.remetenteId) {
+        const roomLabel = (updatedRoom && updatedRoom.defaultName) || notif.salaNome || 'Sala de Chat';
+        feedbackNotif = {
+          id: generateId('ntf'),
+          tipo: 'sistema',
+          salaId: notif.salaId || '',
+          salaNome: roomLabel,
+          remetenteId: actorId,
+          remetenteNome: actorName,
+          remetenteAvatar: (actingUser && (actingUser.avatar || actingUser.avatarEmoji)) || '💬',
+          remetenteAvatarUrl: (actingUser && actingUser.avatarUrl) || '',
+          destinatarioId: notif.remetenteId,
+          destinatarioNome: notif.remetenteNome || '',
+          titulo: accept ? 'Convite de sala aceito!' : 'Convite de sala recusado',
+          mensagem: accept
+            ? actorName + ' aceitou seu convite e entrou na sala "' + roomLabel + '"!'
+            : actorName + ' recusou o convite para a sala "' + roomLabel + '".',
+          status: nextStatus,
+          lida: false,
+          createdAtMs: nowMs,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        nextNotifications.push(feedbackNotif);
+      } else if ((notif.tipo === 'convite_partida' || notif.tipo === 'jogo') && notif.remetenteId) {
+        const matchLabel =
+          (updatedTempMatch && (updatedTempMatch.titulo || updatedTempMatch.jogoLabel)) ||
+          notif.tituloPartida ||
+          notif.jogoLabel ||
+          'Partida';
+        feedbackNotif = {
+          id: generateId('ntf'),
+          tipo: 'sistema',
+          partidaId: notif.partidaId || '',
+          remetenteId: actorId,
+          remetenteNome: actorName,
+          remetenteAvatar: (actingUser && (actingUser.avatar || actingUser.avatarEmoji)) || '🎮',
+          remetenteAvatarUrl: (actingUser && actingUser.avatarUrl) || '',
+          destinatarioId: notif.remetenteId,
+          destinatarioNome: notif.remetenteNome || '',
+          titulo: accept ? 'Presença confirmada na partida!' : 'Convite de partida recusado',
+          mensagem: accept
+            ? actorName + ' confirmou presença na partida "' + matchLabel + '"!'
+            : actorName + ' recusou o convite para a partida "' + matchLabel + '".',
+          status: nextStatus,
+          lida: false,
+          createdAtMs: nowMs,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        nextNotifications.push(feedbackNotif);
       }
 
       safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, nextNotifications);
@@ -3423,6 +3867,24 @@
               FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS,
               updatedFriendship.id,
               updatedFriendship
+            )
+          );
+        }
+        if (updatedRoom) {
+          ops.push(
+            syncDocToFirestoreStrict(
+              FIRESTORE_COLLECTIONS.CHAT_ROOMS,
+              updatedRoom.id,
+              updatedRoom
+            )
+          );
+        }
+        if (updatedTempMatch) {
+          ops.push(
+            syncDocToFirestoreStrict(
+              FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES,
+              updatedTempMatch.id,
+              updatedTempMatch
             )
           );
         }
@@ -3449,7 +3911,12 @@
         console.warn('[QGDataService] Resposta de convite salva localmente (Firestore pendente):', err);
       }
 
-      return { friendship: updatedFriendship, notification: updatedNotif };
+      return {
+        friendship: updatedFriendship,
+        notification: updatedNotif,
+        room: updatedRoom,
+        tempMatch: updatedTempMatch,
+      };
     },
 
     async markHubNotificationRead(notifId) {
@@ -4015,65 +4482,91 @@
     },
 
     // =========================================================================
-    // Salas de Chat, Mensagens, Regra de 6h e Histórico do Papai
+    // Salas de Chat, Mensagens, Regra Temporária & Convites de Sala (Etapa 2)
     // =========================================================================
 
+    canUserCreateRoomType(hubUser, tipoSala) {
+      if (!hubUser) return false;
+      const perms = hubUser.permissoes || {};
+      if (perms.acessoTotalMaster || hubUser.tipoUsuario === 'master') return true;
+      if (tipoSala === 'fixa') return Boolean(perms.criarSalaFixa);
+      return Boolean(perms.criarSalaTemporaria);
+    },
+
     async expireStaleChatRooms() {
-      const rooms = safeRead(STORAGE_KEYS.CHAT_ROOMS, DEFAULT_CHAT_ROOMS);
+      const rooms = mergeChatRoomsWithDefaults(safeRead(STORAGE_KEYS.CHAT_ROOMS, DEFAULT_CHAT_ROOMS));
       const now = Date.now();
+      const nowIso = new Date(now).toISOString();
+      const expiredDocs = [];
       let changed = false;
-      const updated = (rooms || []).map(function (room) {
-        if (room.isFixed || room.status === 'expired') return room;
+
+      const updated = rooms.map(function (room) {
+        if (room.isFixed || room.tipoSala === 'fixa' || room.status === 'expired' || room.status === 'ended') {
+          return room;
+        }
         const emptySince = room.emptySince ? Number(room.emptySince) : 0;
         const activeMembers = Array.isArray(room.activeMembers) ? room.activeMembers : [];
-        if (activeMembers.length === 0 && emptySince && now - emptySince >= SIX_HOURS_MS) {
+        const participants = Array.isArray(room.participants) ? room.participants : [];
+        const lastActivity = Number(room.lastActivityAtMs) || Number(room.lastMessageAtMs) || 0;
+        const inactivityLimit = Number(room.tempInactivityMs) || DEFAULT_TEMP_ROOM_INACTIVITY_MS;
+        const expiresAt = Number(room.expiresAtMs) || (lastActivity ? lastActivity + inactivityLimit : 0);
+
+        const expiredByTime = Boolean(expiresAt && now >= expiresAt);
+        const expiredByLegacyEmpty = Boolean(activeMembers.length === 0 && emptySince && now - emptySince >= SIX_HOURS_MS);
+        const abandonedByAll = participants.length === 0 && !room.isSystemDefault;
+
+        if (expiredByTime || expiredByLegacyEmpty || abandonedByAll) {
           changed = true;
-          return Object.assign({}, room, {
+          const nextRoom = Object.assign({}, room, {
             status: 'expired',
             isActive: false,
-            expiredAt: new Date(now).toISOString(),
+            expiredAt: nowIso,
+            endedAt: nowIso,
+            endedReason: abandonedByAll ? 'abandonada' : 'inatividade',
+            updatedAt: nowIso,
           });
+          expiredDocs.push(nextRoom);
+          return nextRoom;
         }
         return room;
       });
+
       if (changed) {
         safeWrite(STORAGE_KEYS.CHAT_ROOMS, updated);
         notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, updated);
+        expiredDocs.forEach(function (expRoom) {
+          syncDocToFirestore(FIRESTORE_COLLECTIONS.CHAT_ROOMS, expRoom.id, expRoom);
+        });
       }
       return updated;
     },
 
     async getChatRooms() {
       const saved = await this.expireStaleChatRooms();
-      const byId = new Map((saved || []).map(function (r) { return [r.id, r]; }));
-      const fixedMerged = DEFAULT_CHAT_ROOMS.map(function (def) {
-        const existing = byId.get(def.id);
-        return existing ? Object.assign({}, def, existing) : clone(def);
-      });
-      const extraRooms = (saved || []).filter(function (r) {
-        return !DEFAULT_CHAT_ROOMS.some(function (def) { return def.id === r.id; });
-      });
-      return fixedMerged.concat(extraRooms);
+      return mergeChatRoomsWithDefaults(saved);
     },
 
     canUserSeeRoomInLobby(room, user) {
       if (!room || !user) return false;
-      if (room.status === 'expired') return false;
+      if (room.status === 'expired' || room.status === 'ended') return false;
       if (user.approvalStatus === 'pending') return false;
       const kind = user.profileKind || '';
       const isPapai = user.rank === 'General' || kind === 'papai';
       if (isPapai) return true;
+      const participants = Array.isArray(room.participants) ? room.participants : [];
+      const invited = Array.isArray(room.invitedUserIds) ? room.invitedUserIds : [];
       if (room.isFixed) {
         if (room.id === 'sala_familia' || room.slug === 'familia') {
           return true;
         }
+        if (room.isPrivate) {
+          return room.createdById === user.id || participants.indexOf(user.id) !== -1 || invited.indexOf(user.id) !== -1;
+        }
         if (!Array.isArray(room.visibleTo) || room.visibleTo.length === 0) return true;
-        return Boolean(kind && room.visibleTo.indexOf(kind) !== -1);
+        return Boolean((kind && room.visibleTo.indexOf(kind) !== -1) || participants.indexOf(user.id) !== -1);
       }
       if (!room.isPrivate) return true;
       if (room.createdById === user.id) return true;
-      const invited = Array.isArray(room.invitedUserIds) ? room.invitedUserIds : [];
-      const participants = Array.isArray(room.participants) ? room.participants : [];
       return invited.indexOf(user.id) !== -1 || participants.indexOf(user.id) !== -1;
     },
 
@@ -4081,11 +4574,11 @@
       if (!room || !user) return false;
       const kind = user.profileKind || '';
       const isPapai = user.rank === 'General' || kind === 'papai';
+      if (isPapai) return true;
+      if (room.status === 'expired' || room.status === 'ended') return false;
       if (room.isFixed) {
         return this.canUserSeeRoomInLobby(room, user);
       }
-      if (isPapai) return true;
-      if (room.status === 'expired') return false;
       if (room.createdById === user.id) return true;
       const participants = Array.isArray(room.participants) ? room.participants : [];
       const invited = Array.isArray(room.invitedUserIds) ? room.invitedUserIds : [];
@@ -4100,7 +4593,7 @@
     filterChatRoomsForUser(rooms, user) {
       const self = this;
       const kind = user && user.profileKind ? user.profileKind : '';
-      const all = Array.isArray(rooms) && rooms.length ? rooms : DEFAULT_CHAT_ROOMS;
+      const all = mergeChatRoomsWithDefaults(Array.isArray(rooms) && rooms.length ? rooms : DEFAULT_CHAT_ROOMS);
 
       const withTitle = all.map(function (room) {
         const displayTitle =
@@ -4109,17 +4602,17 @@
       });
 
       const fixedRooms = withTitle.filter(function (room) {
-        return Boolean(room.isFixed) && self.canUserSeeRoomInLobby(room, user);
+        return Boolean(room.isFixed) && room.status !== 'ended' && room.status !== 'expired' && self.canUserSeeRoomInLobby(room, user);
       });
 
       const activeRooms = withTitle.filter(function (room) {
-        if (room.status === 'expired') return false;
+        if (room.status === 'expired' || room.status === 'ended') return false;
         if (room.isFixed) return Boolean(room.isActive) && self.canUserSeeRoomInLobby(room, user);
         return self.canUserSeeRoomInLobby(room, user);
       });
 
       const expiredRooms = withTitle.filter(function (room) {
-        return !room.isFixed && room.status === 'expired';
+        return !room.isFixed && (room.status === 'expired' || room.status === 'ended');
       });
 
       return {
@@ -4130,77 +4623,389 @@
     },
 
     async createChatRoom(input) {
-      const creator = input.createdByUser;
+      const creator = input.createdByUser || input.creatorHubUser;
       if (!creator) throw new Error('Usuário não identificado.');
       const name = String(input.name || '').trim();
       if (!name) throw new Error('Informe o nome da sala.');
 
+      const tipoSala =
+        input.tipoSala === 'fixa' || input.isFixed === true ? 'fixa' : 'temporaria';
+      const isFixed = tipoSala === 'fixa';
       const isPrivate = Boolean(input.isPrivate);
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const tempInactivityMs = isFixed
+        ? 0
+        : Number(input.tempInactivityMs) || DEFAULT_TEMP_ROOM_INACTIVITY_MS;
+
       const invitedIds = Array.isArray(input.invitedUserIds) ? input.invitedUserIds.slice() : [];
       if (invitedIds.indexOf(creator.id) === -1) invitedIds.push(creator.id);
 
       const allUsers = await this.getUsers();
+      const creatorName = creator.nome || creator.displayName || creator.username || 'Integrante';
       const participantNames = [];
       invitedIds.forEach(function (uid) {
         const found = allUsers.find(function (u) { return u.id === uid; });
-        if (found && participantNames.indexOf(found.displayName) === -1) {
-          participantNames.push(found.displayName);
+        const label = found ? found.displayName || found.username : '';
+        if (label && participantNames.indexOf(label) === -1) {
+          participantNames.push(label);
         }
       });
 
-      const newRoom = {
+      const newRoom = normalizeChatRoom({
         id: generateId('sala'),
         slug: slugifyUsername(name) || generateId('sl'),
-        isFixed: false,
+        tipoSala: tipoSala,
+        isFixed: isFixed,
+        isSystemDefault: false,
         isPrivate: isPrivate,
         isActive: true,
         status: 'active',
         defaultName: name,
         participants: invitedIds,
         participantsLabel: isPrivate
-          ? 'Privada · ' + (participantNames.join(', ') || creator.displayName)
-          : 'Pública · Criada por ' + creator.displayName,
+          ? 'Privada · ' + (participantNames.join(', ') || creatorName)
+          : (isFixed ? 'Fixa · Criada por ' : 'Temporária · Criada por ') + creatorName,
         visibleTo: [],
         invitedUserIds: isPrivate ? invitedIds : [],
+        pendingInviteUserIds: Array.isArray(input.pendingInviteUserIds) ? input.pendingInviteUserIds.slice() : [],
         approvedVisitorIds: [creator.id],
         joinRequests: [],
         activeMembers: [],
-        emptySince: Date.now(),
+        emptySince: isFixed ? null : nowMs,
+        tempInactivityMs: tempInactivityMs,
+        lastActivityAtMs: nowMs,
+        lastMessageAtMs: 0,
+        lastMessageText: '',
+        lastMessageSenderName: '',
+        expiresAtMs: isFixed ? null : nowMs + tempInactivityMs,
         expiredAt: null,
+        endedAt: null,
+        endedReason: '',
         createdById: creator.id,
-        createdByName: creator.displayName || creator.username,
-        createdAt: new Date().toISOString(),
-      };
+        createdByName: creatorName,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
 
       const rooms = await this.getChatRooms();
       rooms.push(newRoom);
       safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
       notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.CHAT_ROOMS, newRoom.id, newRoom);
+      } catch (err) {
+        console.warn('[QGDataService] Sala criada localmente (Firestore pendente):', err);
+      }
       return clone(newRoom);
+    },
+
+    async createHubChatRoomWithInvites(input) {
+      const creatorHub = input && input.creatorHubUser;
+      if (!creatorHub || !creatorHub.id) {
+        throw new Error('Usuário do Hub não identificado.');
+      }
+      const tipoSala = input.tipoSala === 'fixa' ? 'fixa' : 'temporaria';
+      if (!this.canUserCreateRoomType(creatorHub, tipoSala)) {
+        throw new Error(
+          tipoSala === 'fixa'
+            ? 'Seu perfil não tem permissão para criar salas fixas.'
+            : 'Seu perfil não tem permissão para criar salas temporárias.'
+        );
+      }
+
+      const friendIds = Array.isArray(input.invitedFriendIds)
+        ? input.invitedFriendIds.filter(function (fid) { return fid && fid !== creatorHub.id; })
+        : [];
+      const friendships = await this.getHubFriendships();
+      const hubUsers = await this.getHubUsers();
+
+      for (let i = 0; i < friendIds.length; i += 1) {
+        const fid = friendIds[i];
+        const rel = this.getFriendshipRelation(friendships, creatorHub.id, fid);
+        if (!rel || rel.status !== 'aceito') {
+          const target = hubUsers.find(function (u) { return u.id === fid; });
+          const targetName = (target && target.nome) || 'este integrante';
+          throw new Error(
+            'Você só pode convidar quem já está na sua lista de amigos. Envie primeiro um pedido de amizade para ' +
+              targetName +
+              '.'
+          );
+        }
+      }
+
+      const room = await this.createChatRoom({
+        name: input.name,
+        tipoSala: tipoSala,
+        isFixed: tipoSala === 'fixa',
+        isPrivate: Boolean(input.isPrivate),
+        tempInactivityMs: input.tempInactivityMs || DEFAULT_TEMP_ROOM_INACTIVITY_MS,
+        invitedUserIds: [creatorHub.id],
+        pendingInviteUserIds: friendIds,
+        createdByUser: {
+          id: creatorHub.id,
+          username: creatorHub.username,
+          displayName: creatorHub.nome,
+        },
+      });
+
+      const invitesSent = [];
+      for (let j = 0; j < friendIds.length; j += 1) {
+        const targetUser = hubUsers.find(function (u) { return u.id === friendIds[j]; });
+        if (targetUser) {
+          const notif = await this.sendRoomInvite(room.id, creatorHub, targetUser, { skipRoomPendingPush: true });
+          invitesSent.push(notif);
+        }
+      }
+
+      return { room: room, invitesSent: invitesSent };
+    },
+
+    async sendRoomInvite(roomId, fromHubUser, toHubUser, options) {
+      if (!roomId || !fromHubUser || !fromHubUser.id || !toHubUser || !toHubUser.id) {
+        throw new Error('Dados inválidos para enviar convite de sala.');
+      }
+      if (fromHubUser.id === toHubUser.id) {
+        throw new Error('Você já faz parte desta sala.');
+      }
+      const isFriend = await this.areUsersFriends(fromHubUser.id, toHubUser.id);
+      if (!isFriend) {
+        throw new Error(
+          'Somente amigos da sua lista podem ser convidados. Envie primeiro um pedido de amizade para ' +
+            (toHubUser.nome || 'este integrante') +
+            '.'
+        );
+      }
+
+      const rooms = await this.getChatRooms();
+      const rIdx = rooms.findIndex(function (r) { return r.id === roomId; });
+      if (rIdx === -1) throw new Error('Sala de chat não encontrada.');
+      const room = normalizeChatRoom(rooms[rIdx]);
+      if (room.status === 'expired' || room.status === 'ended') {
+        throw new Error('Esta sala já foi encerrada.');
+      }
+      if (room.participants.indexOf(toHubUser.id) !== -1) {
+        throw new Error((toHubUser.nome || 'Este amigo') + ' já participa desta sala.');
+      }
+
+      const existingNotifs = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+      const alreadyPending = existingNotifs.some(function (n) {
+        return (
+          n &&
+          (n.tipo === 'convite_sala' || n.tipo === 'chat') &&
+          n.salaId === room.id &&
+          n.destinatarioId === toHubUser.id &&
+          n.status === 'pendente'
+        );
+      });
+      if (alreadyPending) {
+        throw new Error('Já existe um convite pendente para ' + (toHubUser.nome || 'este amigo') + ' nesta sala.');
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const fromName = fromHubUser.nome || fromHubUser.displayName || fromHubUser.username || 'Integrante';
+      const toName = toHubUser.nome || toHubUser.displayName || toHubUser.username || 'Integrante';
+      const roomTypeLabel = room.isFixed ? 'Fixa' : 'Temporária';
+
+      if (!options || !options.skipRoomPendingPush) {
+        const pendingIds = room.pendingInviteUserIds.slice();
+        if (pendingIds.indexOf(toHubUser.id) === -1) pendingIds.push(toHubUser.id);
+        rooms[rIdx] = Object.assign({}, room, {
+          pendingInviteUserIds: pendingIds,
+          lastActivityAtMs: nowMs,
+          updatedAt: nowIso,
+        });
+        safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
+        notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      }
+
+      const notifDoc = {
+        id: generateId('ntf'),
+        tipo: 'convite_sala',
+        salaId: room.id,
+        salaNome: room.defaultName,
+        tipoSala: room.tipoSala,
+        remetenteId: fromHubUser.id,
+        remetenteNome: fromName,
+        remetenteAvatar: fromHubUser.avatar || fromHubUser.avatarEmoji || '💬',
+        remetenteAvatarUrl: fromHubUser.avatarUrl || '',
+        destinatarioId: toHubUser.id,
+        destinatarioNome: toName,
+        titulo: 'Convite para Sala: ' + room.defaultName,
+        mensagem:
+          fromName +
+          ' convidou você para a sala "' +
+          room.defaultName +
+          '" (' +
+          roomTypeLabel +
+          ')!',
+        status: 'pendente',
+        lida: false,
+        createdAtMs: nowMs,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const notifications = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+      notifications.push(notifDoc);
+      safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, notifications);
+      notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, notifications);
+
+      try {
+        const ops = [
+          syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, notifDoc.id, notifDoc),
+        ];
+        if (!options || !options.skipRoomPendingPush) {
+          ops.push(syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms[rIdx].id, rooms[rIdx]));
+        }
+        await Promise.all(ops);
+      } catch (err) {
+        console.warn('[QGDataService] Convite de sala salvo localmente (Firestore pendente):', err);
+      }
+
+      return clone(notifDoc);
+    },
+
+    async leaveHubChatRoom(roomId, userId) {
+      if (!roomId || !userId) return null;
+      const rooms = await this.getChatRooms();
+      const idx = rooms.findIndex(function (r) { return r.id === roomId; });
+      if (idx === -1) return null;
+      const room = normalizeChatRoom(rooms[idx]);
+      if (room.isSystemDefault) {
+        return this.leaveChatRoom(roomId, userId);
+      }
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const nextParticipants = room.participants.filter(function (id) { return id !== userId; });
+      const nextActive = room.activeMembers.filter(function (id) { return id !== userId; });
+      const nextInvited = room.invitedUserIds.filter(function (id) { return id !== userId; });
+      const shouldExpire = !room.isFixed && nextParticipants.length === 0;
+
+      rooms[idx] = Object.assign({}, room, {
+        participants: nextParticipants,
+        activeMembers: nextActive,
+        invitedUserIds: nextInvited,
+        status: shouldExpire ? 'expired' : room.status,
+        isActive: shouldExpire ? false : room.isActive,
+        expiredAt: shouldExpire ? nowIso : room.expiredAt,
+        endedAt: shouldExpire ? nowIso : room.endedAt,
+        endedReason: shouldExpire ? 'abandonada' : room.endedReason,
+        updatedAt: nowIso,
+      });
+      safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
+      notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      syncDocToFirestore(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms[idx].id, rooms[idx]);
+      return clone(rooms[idx]);
+    },
+
+    async closeHubChatRoom(roomId, actingUser) {
+      const rooms = await this.getChatRooms();
+      const idx = rooms.findIndex(function (r) { return r.id === roomId; });
+      if (idx === -1) throw new Error('Sala não encontrada.');
+      const room = normalizeChatRoom(rooms[idx]);
+      const isMaster = Boolean(
+        actingUser &&
+          ((actingUser.permissoes && actingUser.permissoes.acessoTotalMaster) ||
+            actingUser.tipoUsuario === 'master' ||
+            actingUser.rank === 'General' ||
+            actingUser.profileKind === 'papai')
+      );
+      if (!isMaster && room.isFixed) {
+        throw new Error('Somente o Administrador Master pode encerrar uma sala fixa.');
+      }
+      if (!isMaster && room.createdById !== (actingUser && actingUser.id)) {
+        throw new Error('Somente quem criou a sala ou o Papai pode encerrá-la.');
+      }
+
+      const nowIso = new Date().toISOString();
+      rooms[idx] = Object.assign({}, room, {
+        status: 'ended',
+        isActive: false,
+        activeMembers: [],
+        endedAt: nowIso,
+        endedByName: (actingUser && (actingUser.nome || actingUser.displayName)) || 'Admin',
+        endedReason: 'encerrada',
+        updatedAt: nowIso,
+      });
+      safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
+      notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms[idx].id, rooms[idx]);
+      } catch (err) {
+        console.warn('[QGDataService] Encerramento de sala salvo localmente:', err);
+      }
+      return clone(rooms[idx]);
+    },
+
+    async reopenHubChatRoom(roomId, actingUser) {
+      const rooms = await this.getChatRooms();
+      const idx = rooms.findIndex(function (r) { return r.id === roomId; });
+      if (idx === -1) throw new Error('Sala não encontrada.');
+      const room = normalizeChatRoom(rooms[idx]);
+      const isMaster = Boolean(
+        actingUser &&
+          ((actingUser.permissoes && actingUser.permissoes.acessoTotalMaster) ||
+            actingUser.tipoUsuario === 'master' ||
+            actingUser.rank === 'General' ||
+            actingUser.profileKind === 'papai')
+      );
+      if (!isMaster) throw new Error('Somente o Administrador Master pode reativar salas.');
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      rooms[idx] = Object.assign({}, room, {
+        status: 'active',
+        isActive: true,
+        lastActivityAtMs: nowMs,
+        expiresAtMs: room.isFixed
+          ? null
+          : nowMs + (room.tempInactivityMs || DEFAULT_TEMP_ROOM_INACTIVITY_MS),
+        expiredAt: null,
+        endedAt: null,
+        endedReason: '',
+        updatedAt: nowIso,
+      });
+      safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
+      notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms[idx].id, rooms[idx]);
+      } catch (err) {
+        console.warn('[QGDataService] Reabertura de sala salva localmente:', err);
+      }
+      return clone(rooms[idx]);
     },
 
     async updateChatRoom(roomId, partial) {
       const rooms = await this.getChatRooms();
       const idx = rooms.findIndex(function (r) { return r.id === roomId; });
       if (idx === -1) throw new Error('Sala não encontrada.');
-      rooms[idx] = Object.assign({}, rooms[idx], partial, {
-        id: rooms[idx].id,
-        updatedAt: new Date().toISOString(),
-      });
+      rooms[idx] = normalizeChatRoom(
+        Object.assign({}, rooms[idx], partial, {
+          id: rooms[idx].id,
+          updatedAt: new Date().toISOString(),
+        })
+      );
       safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
       notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      syncDocToFirestore(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms[idx].id, rooms[idx]);
       return clone(rooms[idx]);
     },
 
     async deleteChatRoom(roomId) {
       const rooms = await this.getChatRooms();
       const target = rooms.find(function (r) { return r.id === roomId; });
-      if (target && target.isFixed) {
-        throw new Error('As 3 salas fixas padrão não podem ser excluídas.');
+      if (target && target.isSystemDefault) {
+        throw new Error('As 3 salas fixas padrão não podem ser excluídas (use Encerrar/Reativar se quiser).');
       }
       const next = rooms.filter(function (r) { return r.id !== roomId; });
       safeWrite(STORAGE_KEYS.CHAT_ROOMS, next);
       notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, next);
+      try {
+        await deleteDocFromFirestoreStrict(FIRESTORE_COLLECTIONS.CHAT_ROOMS, roomId);
+      } catch (err) {
+        console.warn('[QGDataService] Sala removida localmente (Firestore pendente):', err);
+      }
       return true;
     },
 
@@ -4228,6 +5033,7 @@
       rooms[idx] = Object.assign({}, room, { joinRequests: reqs });
       safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
       notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      syncDocToFirestore(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms[idx].id, rooms[idx]);
       return clone(rooms[idx]);
     },
 
@@ -4253,6 +5059,7 @@
       });
       safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
       notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      syncDocToFirestore(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms[idx].id, rooms[idx]);
       return clone(rooms[idx]);
     },
 
@@ -4261,15 +5068,21 @@
       const rooms = await this.getChatRooms();
       const idx = rooms.findIndex(function (r) { return r.id === roomId; });
       if (idx === -1) return null;
-      const room = rooms[idx];
-      const activeMembers = Array.isArray(room.activeMembers) ? room.activeMembers.slice() : [];
+      const room = normalizeChatRoom(rooms[idx]);
+      const nowMs = Date.now();
+      const activeMembers = room.activeMembers.slice();
       if (activeMembers.indexOf(user.id) === -1) activeMembers.push(user.id);
       rooms[idx] = Object.assign({}, room, {
         activeMembers: activeMembers,
         emptySince: null,
+        lastActivityAtMs: nowMs,
+        expiresAtMs: room.isFixed
+          ? null
+          : nowMs + (room.tempInactivityMs || DEFAULT_TEMP_ROOM_INACTIVITY_MS),
       });
       safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
       notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      syncDocToFirestore(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms[idx].id, rooms[idx]);
       return clone(rooms[idx]);
     },
 
@@ -4278,8 +5091,8 @@
       const rooms = await this.getChatRooms();
       const idx = rooms.findIndex(function (r) { return r.id === roomId; });
       if (idx === -1) return null;
-      const room = rooms[idx];
-      const activeMembers = (Array.isArray(room.activeMembers) ? room.activeMembers : []).filter(function (id) {
+      const room = normalizeChatRoom(rooms[idx]);
+      const activeMembers = room.activeMembers.filter(function (id) {
         return id !== userId;
       });
       rooms[idx] = Object.assign({}, room, {
@@ -4288,6 +5101,7 @@
       });
       safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
       notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      syncDocToFirestore(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms[idx].id, rooms[idx]);
       return clone(rooms[idx]);
     },
 
@@ -4299,6 +5113,7 @@
       rooms[idx] = Object.assign({}, rooms[idx], {
         activeMembers: [],
         emptySince: Date.now() - (SIX_HOURS_MS + 2000),
+        expiresAtMs: Date.now() - 2000,
       });
       safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
       return this.expireStaleChatRooms();
@@ -4314,11 +5129,30 @@
       return (all || []).filter(function (m) { return m.roomId === roomId; });
     },
 
+    subscribeToRoomMessages(roomId, callback) {
+      return this.subscribe(FIRESTORE_COLLECTIONS.CHAT_MESSAGES, function (allMsgs) {
+        const list = (Array.isArray(allMsgs) ? allMsgs : [])
+          .filter(function (m) { return m && m.roomId === roomId; })
+          .sort(function (a, b) {
+            const tA = Number(a && a.createdAtMs) || Date.parse((a && a.createdAt) || '') || 0;
+            const tB = Number(b && b.createdAtMs) || Date.parse((b && b.createdAt) || '') || 0;
+            return tA - tB;
+          });
+        callback(list);
+      });
+    },
+
     async sendChatMessage(roomId, msgInput) {
       const rooms = await this.getChatRooms();
-      const room = rooms.find(function (r) { return r.id === roomId; });
+      const rIdx = rooms.findIndex(function (r) { return r.id === roomId; });
+      const room = rIdx !== -1 ? normalizeChatRoom(rooms[rIdx]) : null;
+      if (room && (room.status === 'expired' || room.status === 'ended')) {
+        throw new Error('Esta sala já foi encerrada ou expirou.');
+      }
+
       const msgId = generateId('msg');
-      const nowIso = new Date().toISOString();
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
       const payload = {
         id: msgId,
         roomId: roomId,
@@ -4339,6 +5173,7 @@
         isSimulatedAudio: Boolean(msgInput.isSimulatedAudio),
         isLocalVideoFallback: Boolean(msgInput.isLocalVideoFallback),
         hiddenForUserIds: [],
+        createdAtMs: nowMs,
         createdAt: nowIso,
       };
 
@@ -4347,8 +5182,54 @@
       safeWrite(STORAGE_KEYS.CHAT_MESSAGES, messages);
       notify(FIRESTORE_COLLECTIONS.CHAT_MESSAGES, messages);
 
-      if (room && !room.isActive) {
-        await this.updateChatRoom(room.id, { isActive: true });
+      const previewText =
+        payload.text ||
+        (payload.sticker && payload.sticker.symbol ? payload.sticker.symbol + ' ' + (payload.sticker.label || 'Figurinha') : '') ||
+        payload.mediaLabel ||
+        'Mensagem';
+
+      let updatedRoom = null;
+      if (room) {
+        const nextParticipants = room.participants.slice();
+        if (payload.senderId && nextParticipants.indexOf(payload.senderId) === -1 && !room.isSystemDefault) {
+          nextParticipants.push(payload.senderId);
+        }
+        updatedRoom = Object.assign({}, room, {
+          isActive: true,
+          participants: nextParticipants,
+          lastActivityAtMs: nowMs,
+          lastMessageAtMs: nowMs,
+          lastMessageText: String(previewText).slice(0, 80),
+          lastMessageSenderName: payload.senderName,
+          expiresAtMs: room.isFixed
+            ? null
+            : nowMs + (room.tempInactivityMs || DEFAULT_TEMP_ROOM_INACTIVITY_MS),
+          updatedAt: nowIso,
+        });
+        rooms[rIdx] = updatedRoom;
+        safeWrite(STORAGE_KEYS.CHAT_ROOMS, rooms);
+        notify(FIRESTORE_COLLECTIONS.CHAT_ROOMS, rooms);
+      }
+
+      const rawMediaUrl = String(payload.mediaUrl || '');
+      const rawAudioUrl = String(payload.audioUrl || '');
+      const isHeavyLocalMedia = rawMediaUrl.indexOf('data:') === 0 || rawMediaUrl.indexOf('blob:') === 0;
+      const isHeavyLocalAudio = rawAudioUrl.indexOf('data:') === 0 || rawAudioUrl.indexOf('blob:') === 0;
+      const cloudPayload = Object.assign({}, payload, {
+        mediaUrl: isHeavyLocalMedia ? '' : rawMediaUrl,
+        audioUrl: isHeavyLocalAudio ? '' : rawAudioUrl,
+      });
+
+      try {
+        const ops = [
+          syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.CHAT_MESSAGES, cloudPayload.id, cloudPayload),
+        ];
+        if (updatedRoom) {
+          ops.push(syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.CHAT_ROOMS, updatedRoom.id, updatedRoom));
+        }
+        await Promise.all(ops);
+      } catch (err) {
+        console.warn('[QGDataService] Mensagem salva localmente (Firestore pendente):', err);
       }
 
       if (payload.type === 'image' || payload.type === 'video') {
@@ -4379,6 +5260,509 @@
 
     subscribeToChatMessages(callback) {
       return this.subscribe(FIRESTORE_COLLECTIONS.CHAT_MESSAGES, callback);
+    },
+
+    // =========================================================================
+    // Partidas Temporárias (Etapa 3: Configuração, Convites a Amigos & Limpeza)
+    // =========================================================================
+
+    async getTempMatches() {
+      return this.getItems(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES);
+    },
+
+    async getTempMatchById(matchId) {
+      if (!matchId) return null;
+      const matches = await this.getTempMatches();
+      return matches.find(function (m) { return m.id === matchId; }) || null;
+    },
+
+    subscribeToTempMatches(callback) {
+      return this.subscribe(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, callback);
+    },
+
+    async createTempMatchWithInvites(input) {
+      const creatorHub = input && input.creatorHubUser;
+      if (!creatorHub || !creatorHub.id) {
+        throw new Error('Usuário não identificado para criar a partida.');
+      }
+
+      const rawGame = String((input && input.jogo) || 'quem_sou_eu').trim();
+      const gameLabels = {
+        quem_sou_eu: 'Quem Sou Eu',
+        brawl_squad: 'Esquadrão Brawl (Em breve)',
+        quiz_qg: 'Quiz do QG (Em breve)',
+      };
+      const jogoLabel = gameLabels[rawGame] || 'Quem Sou Eu';
+      const titulo = String((input && input.titulo) || '').trim() || ('Partida de ' + jogoLabel);
+      const categoria = String((input && input.categoria) || 'Misto').trim() || 'Misto';
+      const rodadas = Math.max(1, Math.min(20, Number(input && input.rodadas) || 5));
+      const tempoSegundos = Math.max(30, Math.min(300, Number(input && input.tempoSegundos) || 90));
+
+      const rawFriendIds = Array.isArray(input && input.invitedFriendIds)
+        ? input.invitedFriendIds.filter(function (fid) { return fid && fid !== creatorHub.id; })
+        : [];
+      const uniqueFriendIds = Array.from(new Set(rawFriendIds));
+
+      const friendships = await this.getHubFriendships();
+      const hubUsers = await this.getHubUsers();
+
+      for (let i = 0; i < uniqueFriendIds.length; i += 1) {
+        const fid = uniqueFriendIds[i];
+        const rel = this.getFriendshipRelation(friendships, creatorHub.id, fid);
+        if (!rel || rel.status !== 'aceito') {
+          const target = hubUsers.find(function (u) { return u.id === fid; });
+          const targetName = (target && (target.nome || target.displayName)) || 'este integrante';
+          throw new Error(
+            'Você só pode convidar para a partida quem já está na sua lista de amigos. Envie primeiro um pedido de amizade para ' +
+              targetName +
+              '.'
+          );
+        }
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const creatorName = creatorHub.nome || creatorHub.displayName || creatorHub.username || 'Integrante';
+
+      const newMatch = normalizeTempMatch({
+        id: generateId('match'),
+        jogo: rawGame,
+        jogoLabel: jogoLabel,
+        titulo: titulo,
+        categoria: categoria,
+        rodadas: rodadas,
+        tempoSegundos: tempoSegundos,
+        criadorId: creatorHub.id,
+        criadorNome: creatorName,
+        origemSalaId: (input && input.origemSalaId) || '',
+        origemSalaNome: (input && input.origemSalaNome) || '',
+        status: 'aguardando',
+        convidadosIds: uniqueFriendIds,
+        pendentesIds: uniqueFriendIds.slice(),
+        confirmadosIds: [creatorHub.id],
+        recusadosIds: [],
+        jogadoresAtivosIds: [],
+        heartbeats: {},
+        createdAtMs: nowMs,
+        ultimaAtividadeMs: nowMs,
+        expiresAtMs: nowMs + TEMP_MATCH_INACTIVITY_MS,
+        iniciadaEmMs: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      const matches = await this.getTempMatches();
+      matches.unshift(newMatch);
+      safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, matches);
+      notify(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, matches);
+
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, newMatch.id, newMatch);
+      } catch (err) {
+        console.warn('[QGDataService] Partida criada localmente (Firestore pendente):', err);
+      }
+
+      const invitesSent = [];
+      for (let j = 0; j < uniqueFriendIds.length; j += 1) {
+        const targetUser = hubUsers.find(function (u) { return u.id === uniqueFriendIds[j]; });
+        if (targetUser) {
+          const notif = await this.inviteFriendToTempMatch(newMatch.id, creatorHub, targetUser, {
+            skipMatchArrayPush: true,
+          });
+          invitesSent.push(notif);
+        }
+      }
+
+      return { match: clone(newMatch), invitesSent: invitesSent };
+    },
+
+    async inviteFriendToTempMatch(matchId, fromHubUser, toHubUser, options) {
+      if (!matchId || !fromHubUser || !fromHubUser.id || !toHubUser || !toHubUser.id) {
+        throw new Error('Dados inválidos para enviar convite de partida.');
+      }
+      if (fromHubUser.id === toHubUser.id) {
+        throw new Error('Você já é o anfitrião desta partida.');
+      }
+      const isFriend = await this.areUsersFriends(fromHubUser.id, toHubUser.id);
+      if (!isFriend) {
+        throw new Error(
+          'Você só pode convidar para a partida quem já está na sua lista de amigos. Envie primeiro um pedido de amizade para ' +
+            (toHubUser.nome || toHubUser.displayName || 'este integrante') +
+            '.'
+        );
+      }
+
+      const matches = await this.getTempMatches();
+      const idx = matches.findIndex(function (m) { return m.id === matchId; });
+      if (idx === -1) throw new Error('Partida não encontrada ou já encerrada.');
+      const match = normalizeTempMatch(matches[idx]);
+      if (match.status === 'encerrada') {
+        throw new Error('Esta partida já foi encerrada.');
+      }
+
+      const existingNotifs = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+      const alreadyPending = existingNotifs.some(function (n) {
+        return (
+          n &&
+          (n.tipo === 'convite_partida' || n.tipo === 'jogo') &&
+          n.partidaId === match.id &&
+          n.destinatarioId === toHubUser.id &&
+          n.status === 'pendente'
+        );
+      });
+      if (alreadyPending) {
+        throw new Error('Já existe um convite pendente para ' + (toHubUser.nome || 'este amigo') + ' nesta partida.');
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const fromName = fromHubUser.nome || fromHubUser.displayName || fromHubUser.username || 'Integrante';
+      const toName = toHubUser.nome || toHubUser.displayName || toHubUser.username || 'Integrante';
+
+      if (!options || !options.skipMatchArrayPush) {
+        const convidadosIds = match.convidadosIds.slice();
+        const pendentesIds = match.pendentesIds.slice();
+        const recusadosIds = match.recusadosIds.filter(function (uid) { return uid !== toHubUser.id; });
+        if (convidadosIds.indexOf(toHubUser.id) === -1) convidadosIds.push(toHubUser.id);
+        if (match.confirmadosIds.indexOf(toHubUser.id) === -1 && pendentesIds.indexOf(toHubUser.id) === -1) {
+          pendentesIds.push(toHubUser.id);
+        }
+        matches[idx] = normalizeTempMatch(
+          Object.assign({}, match, {
+            convidadosIds: convidadosIds,
+            pendentesIds: pendentesIds,
+            recusadosIds: recusadosIds,
+            ultimaAtividadeMs: nowMs,
+            updatedAt: nowIso,
+          })
+        );
+        safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, matches);
+        notify(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, matches);
+      }
+
+      const notifDoc = {
+        id: generateId('ntf'),
+        tipo: 'convite_partida',
+        partidaId: match.id,
+        jogo: match.jogo,
+        jogoLabel: match.jogoLabel,
+        tituloPartida: match.titulo,
+        categoria: match.categoria,
+        remetenteId: fromHubUser.id,
+        remetenteNome: fromName,
+        remetenteAvatar: fromHubUser.avatar || fromHubUser.avatarEmoji || '🎮',
+        remetenteAvatarUrl: fromHubUser.avatarUrl || '',
+        destinatarioId: toHubUser.id,
+        destinatarioNome: toName,
+        titulo: 'Convite de Partida: ' + match.jogoLabel,
+        mensagem:
+          fromName +
+          ' convidou você para "' +
+          match.titulo +
+          '" (' +
+          match.jogoLabel +
+          ' · ' +
+          match.categoria +
+          ')!',
+        status: 'pendente',
+        lida: false,
+        createdAtMs: nowMs,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const notifications = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+      notifications.push(notifDoc);
+      safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, notifications);
+      notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, notifications);
+
+      try {
+        const ops = [
+          syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, notifDoc.id, notifDoc),
+        ];
+        if (!options || !options.skipMatchArrayPush) {
+          ops.push(syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, matches[idx].id, matches[idx]));
+        }
+        await Promise.all(ops);
+      } catch (err) {
+        console.warn('[QGDataService] Convite de partida salvo localmente (Firestore pendente):', err);
+      }
+
+      return clone(notifDoc);
+    },
+
+    async startTempMatch(matchId, actingUser) {
+      const matches = await this.getTempMatches();
+      const idx = matches.findIndex(function (m) { return m.id === matchId; });
+      if (idx === -1) throw new Error('Partida não encontrada ou já removida.');
+      const match = normalizeTempMatch(matches[idx]);
+      if (match.status === 'encerrada') {
+        throw new Error('Esta partida já foi encerrada.');
+      }
+      const isMaster = Boolean(
+        actingUser &&
+          ((actingUser.permissoes && actingUser.permissoes.acessoTotalMaster) ||
+            (actingUser.permissions && actingUser.permissions.adminMaster) ||
+            actingUser.tipoUsuario === 'master' ||
+            actingUser.rank === 'General' ||
+            actingUser.profileKind === 'papai')
+      );
+      if (!isMaster && actingUser && match.criadorId !== actingUser.id) {
+        throw new Error('Somente quem criou a partida ou o Papai pode iniciá-la.');
+      }
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const updated = normalizeTempMatch(
+        Object.assign({}, match, {
+          status: 'em_andamento',
+          iniciadaEmMs: match.iniciadaEmMs || nowMs,
+          ultimaAtividadeMs: nowMs,
+          expiresAtMs: nowMs + TEMP_MATCH_INACTIVITY_MS,
+          updatedAt: nowIso,
+        })
+      );
+      matches[idx] = updated;
+      safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, matches);
+      notify(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, matches);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, updated.id, updated);
+      } catch (err) {
+        console.warn('[QGDataService] Início da partida salvo localmente:', err);
+      }
+      return clone(updated);
+    },
+
+    async enterTempMatchPage(matchId, user) {
+      if (!matchId || !user || !user.id) return null;
+      const matches = await this.getTempMatches();
+      const idx = matches.findIndex(function (m) { return m.id === matchId; });
+      if (idx === -1) return null;
+      const match = normalizeTempMatch(matches[idx]);
+      if (match.status === 'encerrada') return null;
+
+      const isMaster = Boolean(
+        (user.permissoes && user.permissoes.acessoTotalMaster) ||
+          (user.permissions && user.permissions.adminMaster) ||
+          user.tipoUsuario === 'master' ||
+          user.rank === 'General' ||
+          user.profileKind === 'papai'
+      );
+      const isAllowedParticipant =
+        isMaster ||
+        match.criadorId === user.id ||
+        match.confirmadosIds.indexOf(user.id) !== -1 ||
+        match.convidadosIds.indexOf(user.id) !== -1;
+      if (!isAllowedParticipant) return null;
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const ativos = match.jogadoresAtivosIds.slice();
+      if (ativos.indexOf(user.id) === -1) ativos.push(user.id);
+      const confirmados = match.confirmadosIds.slice();
+      if (confirmados.indexOf(user.id) === -1 && !isMaster) confirmados.push(user.id);
+      const heartbeats = Object.assign({}, match.heartbeats);
+      heartbeats[user.id] = nowMs;
+
+      const updated = normalizeTempMatch(
+        Object.assign({}, match, {
+          status: match.status === 'aguardando' ? 'em_andamento' : match.status,
+          iniciadaEmMs: match.iniciadaEmMs || nowMs,
+          jogadoresAtivosIds: ativos,
+          confirmadosIds: confirmados,
+          heartbeats: heartbeats,
+          ultimaAtividadeMs: nowMs,
+          expiresAtMs: nowMs + TEMP_MATCH_INACTIVITY_MS,
+          updatedAt: nowIso,
+        })
+      );
+      matches[idx] = updated;
+      safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, matches);
+      notify(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, matches);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, updated.id, updated);
+      } catch (err) {
+        console.warn('[QGDataService] Entrada na partida salva localmente:', err);
+      }
+      return clone(updated);
+    },
+
+    async heartbeatTempMatch(matchId, userId) {
+      if (!matchId || !userId) return null;
+      const matches = safeRead(STORAGE_KEYS.HUB_TEMP_MATCHES, []).map(normalizeTempMatch);
+      const idx = matches.findIndex(function (m) { return m.id === matchId; });
+      if (idx === -1) return null;
+      const match = matches[idx];
+      if (match.status === 'encerrada') return null;
+
+      const nowMs = Date.now();
+      const ativos = match.jogadoresAtivosIds.slice();
+      if (ativos.indexOf(userId) === -1) ativos.push(userId);
+      const heartbeats = Object.assign({}, match.heartbeats);
+      heartbeats[userId] = nowMs;
+
+      matches[idx] = normalizeTempMatch(
+        Object.assign({}, match, {
+          jogadoresAtivosIds: ativos,
+          heartbeats: heartbeats,
+          ultimaAtividadeMs: nowMs,
+          expiresAtMs: nowMs + TEMP_MATCH_INACTIVITY_MS,
+          updatedAt: new Date(nowMs).toISOString(),
+        })
+      );
+      safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, matches);
+      syncDocToFirestore(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, matches[idx].id, matches[idx]);
+      return clone(matches[idx]);
+    },
+
+    async leaveTempMatchPage(matchId, userId) {
+      if (!matchId || !userId) return { deleted: false, match: null };
+      const matches = safeRead(STORAGE_KEYS.HUB_TEMP_MATCHES, []).map(normalizeTempMatch);
+      const idx = matches.findIndex(function (m) { return m.id === matchId; });
+      if (idx === -1) return { deleted: true, match: null };
+
+      const match = matches[idx];
+      const prevActiveIds = match.jogadoresAtivosIds.slice();
+      const nextActiveIds = prevActiveIds.filter(function (uid) { return uid !== userId; });
+      const nextHeartbeats = Object.assign({}, match.heartbeats);
+      delete nextHeartbeats[userId];
+
+      // Auto-limpeza definitiva: assim que quem estava ativo sair e ninguém permanecer na sessão
+      if (prevActiveIds.length > 0 && nextActiveIds.length === 0) {
+        await this.removeTempMatchDocuments(match.id);
+        return { deleted: true, match: null };
+      }
+
+      const nowMs = Date.now();
+      const updated = normalizeTempMatch(
+        Object.assign({}, match, {
+          jogadoresAtivosIds: nextActiveIds,
+          heartbeats: nextHeartbeats,
+          ultimaAtividadeMs: nowMs,
+          updatedAt: new Date(nowMs).toISOString(),
+        })
+      );
+      matches[idx] = updated;
+      safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, matches);
+      notify(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, matches);
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, updated.id, updated);
+      } catch (err) {
+        console.warn('[QGDataService] Saída da partida salva localmente:', err);
+      }
+      return { deleted: false, match: clone(updated) };
+    },
+
+    async endAndDeleteTempMatch(matchId, actingUser) {
+      const matches = await this.getTempMatches();
+      const match = matches.find(function (m) { return m.id === matchId; });
+      if (!match) return true;
+      const isMaster = Boolean(
+        actingUser &&
+          ((actingUser.permissoes && actingUser.permissoes.acessoTotalMaster) ||
+            (actingUser.permissions && actingUser.permissions.adminMaster) ||
+            actingUser.tipoUsuario === 'master' ||
+            actingUser.rank === 'General' ||
+            actingUser.profileKind === 'papai')
+      );
+      if (!isMaster && actingUser && match.criadorId !== actingUser.id) {
+        throw new Error('Somente quem criou a partida ou o Papai pode encerrá-la.');
+      }
+      await this.removeTempMatchDocuments(match.id);
+      return true;
+    },
+
+    async removeTempMatchDocuments(matchId) {
+      if (!matchId) return true;
+      const current = safeRead(STORAGE_KEYS.HUB_TEMP_MATCHES, []).map(normalizeTempMatch);
+      const next = current.filter(function (m) { return m.id !== matchId; });
+      safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, next);
+      notify(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, next);
+
+      // Marca convites pendentes dessa partida como encerrados para não ficarem órfãos
+      const nowIso = new Date().toISOString();
+      const notifs = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+      const changedNotifs = [];
+      const nextNotifs = notifs.map(function (n) {
+        if (
+          n &&
+          (n.tipo === 'convite_partida' || n.tipo === 'jogo') &&
+          n.partidaId === matchId &&
+          n.status === 'pendente'
+        ) {
+          const upd = Object.assign({}, n, {
+            status: 'encerrada',
+            lida: true,
+            updatedAt: nowIso,
+          });
+          changedNotifs.push(upd);
+          return upd;
+        }
+        return n;
+      });
+      if (changedNotifs.length > 0) {
+        safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, nextNotifs);
+        notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, nextNotifs);
+      }
+
+      try {
+        await deleteDocFromFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, matchId);
+        await Promise.all(
+          changedNotifs.map(function (upd) {
+            return syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, upd.id, upd);
+          })
+        );
+      } catch (err) {
+        console.warn('[QGDataService] Limpeza da partida no Firestore pendente:', err);
+      }
+      return true;
+    },
+
+    async cleanupExpiredTempMatches() {
+      const matches = await this.getTempMatches();
+      const nowMs = Date.now();
+      const staleThresholdMs = 90 * 1000;
+      const toRemoveIds = [];
+      let changed = false;
+
+      const kept = matches.filter(function (raw) {
+        const m = normalizeTempMatch(raw);
+        if (m.status === 'encerrada') {
+          toRemoveIds.push(m.id);
+          return false;
+        }
+
+        if (m.status === 'em_andamento' && m.iniciadaEmMs && nowMs - m.iniciadaEmMs > 60000) {
+          const prevActive = m.jogadoresAtivosIds.slice();
+          const freshActive = prevActive.filter(function (uid) {
+            const hb = Number(m.heartbeats && m.heartbeats[uid]) || 0;
+            return hb > 0 && nowMs - hb <= staleThresholdMs;
+          });
+          if (prevActive.length > 0 && freshActive.length === 0) {
+            toRemoveIds.push(m.id);
+            return false;
+          }
+          if (freshActive.length !== prevActive.length) {
+            m.jogadoresAtivosIds = freshActive;
+            changed = true;
+          }
+        }
+
+        if (m.expiresAtMs && nowMs >= m.expiresAtMs && m.jogadoresAtivosIds.length === 0) {
+          toRemoveIds.push(m.id);
+          return false;
+        }
+        return true;
+      });
+
+      if (toRemoveIds.length > 0 || changed) {
+        safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, kept);
+        notify(FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES, kept);
+      }
+      for (let i = 0; i < toRemoveIds.length; i += 1) {
+        await this.removeTempMatchDocuments(toRemoveIds[i]);
+      }
+      return kept;
     },
 
     // =========================================================================

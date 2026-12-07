@@ -15,12 +15,12 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.3" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.6.3"></script>
-    <script src="core/js/firebase-service.js?v=dev3.6.3" defer></script>
-    <script src="modulos/chat/js/chat-permissions.js?v=dev3.6.3" defer></script>
-    <script src="modulos/chat/js/chat-firebase.js?v=dev3.6.3" defer></script>
-    <script src="core/js/app.js?v=dev3.6.3" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.5" />
+    <script type="module" src="core/js/firebase-config.js?v=dev3.6.5"></script>
+    <script src="core/js/firebase-service.js?v=dev3.6.5" defer></script>
+    <script src="modulos/chat/js/chat-permissions.js?v=dev3.6.5" defer></script>
+    <script src="modulos/chat/js/chat-firebase.js?v=dev3.6.5" defer></script>
+    <script src="core/js/app.js?v=dev3.6.5" defer></script>
   </head>
   <body data-page="profile" data-profile="papai">
     <main class="page-shell">
@@ -70,6 +70,9 @@
           <button type="button" class="admin-nav-btn tactile" data-admin-section="chat">
             <span>💬 Chat, Salas &amp; Figurinhas</span>
           </button>
+          <button type="button" class="admin-nav-btn tactile" data-admin-section="matches">
+            <span>🎮 Partidas Temporárias (<span id="nav-temp-matches-count">0</span>)</span>
+          </button>
           <button type="button" class="admin-nav-btn tactile" data-admin-section="approvals">
             <span>✅ Aprovações (<span id="nav-pending-count">0</span>)</span>
           </button>
@@ -112,7 +115,7 @@
             <span class="admin-drawer__validation-avatar" aria-hidden="true">🛡️</span>
             <span class="admin-drawer__validation-texts">
               <span>Validação do QG</span>
-              <span class="admin-drawer__validation-sub">dev 3.6.3</span>
+              <span class="admin-drawer__validation-sub">dev 3.6.5</span>
             </span>
           </a>
         </div>
@@ -671,6 +674,25 @@
                 />
               </div>
 
+              <div class="hub-room-create-grid">
+                <div class="field-group">
+                  <label class="field-label" for="admin-room-type-select">Tipo da sala</label>
+                  <select id="admin-room-type-select" class="field-select">
+                    <option value="fixa">📌 Sala Fixa (permanente)</option>
+                    <option value="temporaria">⏳ Sala Temporária (expira por inatividade)</option>
+                  </select>
+                </div>
+
+                <div id="admin-room-duration-wrap" class="field-group" hidden>
+                  <label class="field-label" for="admin-room-duration-select">Tempo de inatividade</label>
+                  <select id="admin-room-duration-select" class="field-select">
+                    <option value="1800000">30 minutos</option>
+                    <option value="7200000" selected>2 horas</option>
+                    <option value="21600000">6 horas</option>
+                  </select>
+                </div>
+              </div>
+
               <label class="perm-check" style="margin-bottom: 12px;">
                 <input type="checkbox" id="admin-room-private-check" />
                 <span>🔒 Criar sala privada (oculta no Lobby para quem não for convidado)</span>
@@ -792,6 +814,21 @@
             </div>
           </section>
         </div>
+      </div>
+
+      <!-- Seção B0: Partidas Temporárias (Visão e Controle Master) -->
+      <div class="admin-section-panel" data-section="matches" hidden>
+        <section class="panel-card" aria-labelledby="papai-temp-matches-title">
+          <div class="panel-card__header">
+            <div>
+              <h3 id="papai-temp-matches-title" class="panel-card__title">🎮 Partidas Temporárias do QG</h3>
+              <p class="panel-card__subtitle">
+                Acompanhe salas de espera e partidas em andamento; ao sair todo mundo ou encerrar aqui, o registro é apagado automaticamente
+              </p>
+            </div>
+          </div>
+          <div id="admin-temp-matches-list" class="users-list"></div>
+        </section>
       </div>
 
       <!-- Seção B: Aprovações de Convites -->
@@ -1028,7 +1065,7 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <a href="validacao.html" class="version-link tactile" title="Abrir validação dev 3.6.3">dev 3.6.3</a>
+        <a href="validacao.html" class="version-link tactile" title="Abrir validação dev 3.6.5">dev 3.6.5</a>
       </footer>
     </main>
 
@@ -1081,6 +1118,46 @@
             Confirmar e salvar alterações
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal Master do Papai: Conversa em Tempo Real da Sala do Hub (Etapa 2) -->
+    <div
+      id="admin-hub-chat-modal"
+      class="qg-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="admin-hub-chat-title"
+      hidden
+    >
+      <div class="qg-modal-card hub-chat-modal-card">
+        <div class="qg-modal-head hub-modal-head hub-chat-modal-head">
+          <div class="hub-chat-modal-head__info">
+            <div id="admin-hub-chat-badges" class="hub-room-card__badges"></div>
+            <h3 id="admin-hub-chat-title" class="qg-modal-title">Sala do QG</h3>
+            <p id="admin-hub-chat-meta" class="qg-modal-subtitle">Acesso Master do Papai</p>
+          </div>
+          <div class="hub-chat-modal-actions">
+            <button type="button" id="btn-admin-hub-chat-close" class="btn btn--secondary btn--sm tactile">
+              Fechar
+            </button>
+          </div>
+        </div>
+
+        <div id="admin-hub-chat-messages" class="hub-chat-messages" aria-live="polite"></div>
+
+        <form id="admin-hub-chat-form" class="hub-chat-composer">
+          <input
+            id="admin-hub-chat-input"
+            type="text"
+            class="field-input"
+            placeholder="Enviar mensagem como General (Papai)..."
+            maxlength="500"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn--primary tactile">Enviar</button>
+        </form>
       </div>
     </div>
 

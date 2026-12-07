@@ -4829,3 +4829,674 @@ textarea {
   min-height: 46px;
 }
 
+/* ==========================================================================
+   13. Etapa 2 (dev 3.6.4) — Meus Chats / Salas, Tipos de Sala e Chat Modal
+   ========================================================================== */
+.hub-chats-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hub-room-create-box {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid #93c5fd;
+  background: #f8fafc;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hub-room-create-box[hidden] {
+  display: none !important;
+}
+
+.hub-room-create-box__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.hub-room-create-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 560px) {
+  .hub-room-create-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.hub-room-type-hint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.hub-room-private-check {
+  margin-bottom: 2px;
+}
+
+.hub-room-friends-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hub-friends-check-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+@media (min-width: 560px) {
+  .hub-friends-check-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.hub-friend-check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: #ffffff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.hub-friend-check-item input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand-blue);
+  flex-shrink: 0;
+}
+
+.hub-friend-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.hub-friend-warning[hidden] {
+  display: none !important;
+}
+
+.hub-room-create-box__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hub-rooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hub-room-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-hairline);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hub-room-card.is-closed {
+  background: #f8fafc;
+  opacity: 0.88;
+}
+
+.hub-room-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hub-room-card__title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.hub-room-card__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.hub-room-card__badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.hub-room-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hub-room-badge--fixed {
+  background: #dbeafe;
+  color: #1e40af;
+  border: 1px solid #bfdbfe;
+}
+
+.hub-room-badge--temp {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.hub-room-badge--private {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.hub-room-badge--closed {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.hub-room-card__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.hub-room-card__preview {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.hub-room-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hub-chats-footer-row {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hub-classic-chat-link {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand-blue);
+  text-decoration: none;
+}
+
+.hub-classic-chat-link:hover {
+  text-decoration: underline;
+}
+
+/* Modal de Conversa em Tempo Real do Hub */
+.hub-chat-modal-card {
+  max-width: 640px;
+  height: min(86vh, 680px);
+}
+
+.hub-chat-modal-head {
+  flex-wrap: wrap;
+}
+
+.hub-chat-modal-head__info {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hub-chat-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hub-chat-messages {
+  flex: 1 1 auto;
+  min-height: 220px;
+  overflow-y: auto;
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hub-chat-msg {
+  max-width: 84%;
+  padding: 10px 13px;
+  border-radius: 16px;
+  border: 1px solid var(--border-hairline);
+  background: #ffffff;
+  align-self: flex-start;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  word-break: break-word;
+}
+
+.hub-chat-msg.is-mine {
+  align-self: flex-end;
+  background: linear-gradient(145deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.hub-chat-msg__sender {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--brand-blue);
+  margin-bottom: 3px;
+}
+
+.hub-chat-msg.is-mine .hub-chat-msg__sender {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.hub-chat-msg__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.hub-chat-msg__time {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  opacity: 0.72;
+  text-align: right;
+}
+
+.hub-chat-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.hub-chat-composer .field-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   14. Etapa 3 — Configuração de Partida, Sala de Espera & Página Temporária
+   ========================================================================== */
+
+.hub-match-modal-card {
+  max-width: 600px;
+}
+
+.hub-match-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hub-match-config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.hub-match-form-footer,
+.hub-match-waiting-footer {
+  padding-left: 0;
+  padding-right: 0;
+  padding-bottom: 0;
+  margin-top: 8px;
+}
+
+.hub-match-waiting-hero {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hub-match-waiting-hero__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.hub-match-waiting-hero__meta {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.hub-match-waiting-block {
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hub-match-waiting-block__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.hub-match-wait-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hub-match-wait-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.hub-match-wait-row__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hub-match-wait-row__name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.hub-match-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hub-match-status-pill.is-confirmed {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.hub-match-status-pill.is-pending {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.hub-match-status-pill.is-refused {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+/* Página Temporária de Partida (partida-temporaria.html) */
+.temp-match-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.temp-match-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.temp-match-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.temp-match-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.temp-match-specs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.temp-match-spec-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.temp-match-spec-item__label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.temp-match-spec-item__value {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.temp-match-construction-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1.5px solid #fcd34d;
+}
+
+.temp-match-construction-box__icon {
+  font-size: 32px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.temp-match-construction-box__content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.temp-match-construction-box__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  color: #92400e;
+}
+
+.temp-match-construction-box__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #78350f;
+}
+
+.temp-match-construction-box__hint {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.temp-match-players-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.temp-match-players-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.temp-match-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.temp-match-players-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.temp-match-player-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.temp-match-player-card__info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.temp-match-player-card__name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.temp-match-player-card__role {
+  font-size: 11px;
+  font-weight: 600;
+  color: #16a34a;
+}
+
+.temp-match-confirmed-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.temp-match-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.temp-match-ended-card {
+  align-items: center;
+  text-align: center;
+  padding: 28px 20px;
+}
+
+.temp-match-ended-icon {
+  font-size: 38px;
+  line-height: 1;
+}
+
+

@@ -15,12 +15,12 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.3" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.6.3"></script>
-    <script src="core/js/firebase-service.js?v=dev3.6.3" defer></script>
-    <script src="modulos/chat/js/chat-permissions.js?v=dev3.6.3" defer></script>
-    <script src="modulos/chat/js/chat-firebase.js?v=dev3.6.3" defer></script>
-    <script src="core/js/app.js?v=dev3.6.3" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.5" />
+    <script type="module" src="core/js/firebase-config.js?v=dev3.6.5"></script>
+    <script src="core/js/firebase-service.js?v=dev3.6.5" defer></script>
+    <script src="modulos/chat/js/chat-permissions.js?v=dev3.6.5" defer></script>
+    <script src="modulos/chat/js/chat-firebase.js?v=dev3.6.5" defer></script>
+    <script src="core/js/app.js?v=dev3.6.5" defer></script>
   </head>
   <body data-page="lobby">
     <main class="page-shell">
@@ -393,6 +393,120 @@
           <div id="lobby-etapa1-actions-grid" class="hub-actions-grid"></div>
         </section>
 
+        <!-- 3C. Meus Chats / Salas em Tempo Real (Etapa 2) -->
+        <section id="lobby-chats-section" class="panel-card panel-card--spaced" aria-labelledby="lobby-chats-title" hidden>
+          <div class="panel-card__header">
+            <div>
+              <h3 id="lobby-chats-title" class="panel-card__title">💬 Meus Chats / Salas</h3>
+              <p id="lobby-chats-subtitle" class="panel-card__subtitle">
+                Salas fixas e temporárias em que você participa ou pode criar
+              </p>
+            </div>
+            <div class="hub-chats-head-actions">
+              <button type="button" id="btn-lobby-open-create-room" class="btn btn--primary btn--sm tactile">
+                + Nova sala
+              </button>
+              <button type="button" id="btn-lobby-close-chats" class="btn btn--secondary btn--sm tactile">
+                Fechar
+              </button>
+            </div>
+          </div>
+
+          <form id="lobby-create-room-form" class="hub-room-create-box" hidden>
+            <h4 class="hub-room-create-box__title">Criar nova sala de chat</h4>
+
+            <div class="field-group">
+              <label class="field-label" for="lobby-new-room-name">Nome da sala</label>
+              <input
+                id="lobby-new-room-name"
+                type="text"
+                maxlength="48"
+                class="field-input"
+                placeholder="Ex.: Esquadrão Brawl, Missão da Tarde..."
+                required
+              />
+            </div>
+
+            <div class="hub-room-create-grid">
+              <div class="field-group">
+                <label class="field-label" for="lobby-new-room-type">Tipo de sala</label>
+                <select id="lobby-new-room-type" class="field-select">
+                  <option value="temporaria">⏳ Temporária (expira por inatividade)</option>
+                  <option value="fixa">📌 Fixa (permanente)</option>
+                </select>
+                <p id="lobby-new-room-type-hint" class="hub-room-type-hint"></p>
+              </div>
+
+              <div id="lobby-new-room-duration-wrap" class="field-group">
+                <label class="field-label" for="lobby-new-room-duration">Tempo de inatividade</label>
+                <select id="lobby-new-room-duration" class="field-select">
+                  <option value="1800000">30 minutos sem movimento</option>
+                  <option value="7200000" selected>2 horas sem movimento</option>
+                  <option value="21600000">6 horas sem movimento</option>
+                </select>
+              </div>
+            </div>
+
+            <label class="perm-check hub-room-private-check">
+              <input type="checkbox" id="lobby-new-room-private" checked />
+              <span>🔒 Sala privada (visível apenas para você e amigos convidados)</span>
+            </label>
+
+            <div class="hub-room-friends-picker">
+              <label class="field-label" for="lobby-new-room-friend-filter">Convidar amigos confirmados</label>
+              <input
+                id="lobby-new-room-friend-filter"
+                type="search"
+                class="field-input"
+                placeholder="Filtrar amigos ou verificar nome..."
+                autocomplete="off"
+              />
+              <div id="lobby-new-room-nonfriend-alert" class="hub-friend-warning" hidden>
+                <span id="lobby-new-room-nonfriend-text">
+                  Para convidar pessoas que ainda não são seus amigos, envie primeiro uma solicitação de amizade.
+                </span>
+                <button type="button" id="btn-jump-to-friends-from-room" class="btn btn--secondary btn--sm tactile">
+                  Ir para Amigos
+                </button>
+              </div>
+              <div id="lobby-new-room-friends-list" class="hub-friends-check-grid"></div>
+            </div>
+
+            <div class="hub-room-create-box__actions">
+              <button type="submit" id="btn-lobby-submit-room" class="btn btn--primary btn--sm tactile">
+                Criar sala e enviar convites
+              </button>
+              <button type="button" id="btn-lobby-cancel-room" class="btn btn--secondary btn--sm tactile">
+                Cancelar
+              </button>
+            </div>
+          </form>
+
+          <div id="lobby-my-rooms-list" class="hub-rooms-list"></div>
+
+          <div class="hub-chats-footer-row">
+            <a href="./modulos/chat/chat.html" class="hub-classic-chat-link">
+              Abrir chat clássico da família (figurinhas, câmera e áudio) →
+            </a>
+          </div>
+        </section>
+
+        <!-- 3D. Partidas Temporárias Ativas / Aguardando (Etapa 3) -->
+        <section id="lobby-matches-section" class="panel-card panel-card--spaced" aria-labelledby="lobby-matches-title" hidden>
+          <div class="panel-card__header">
+            <div>
+              <h3 id="lobby-matches-title" class="panel-card__title">🎮 Partidas Temporárias</h3>
+              <p class="panel-card__subtitle">
+                Salas de espera e partidas em andamento com seus amigos
+              </p>
+            </div>
+            <button type="button" id="btn-lobby-new-match-shortcut" class="btn btn--primary btn--sm tactile">
+              + Configurar partida
+            </button>
+          </div>
+          <div id="lobby-matches-list" class="hub-rooms-list"></div>
+        </section>
+
         <!-- 4. Amigos do QG & Busca para Convites de Amizade (Etapa 1) -->
         <section id="lobby-friends-section" class="panel-card panel-card--spaced" aria-labelledby="lobby-friends-title">
           <div class="panel-card__header">
@@ -493,7 +607,7 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <span class="version-link version-link--static">dev 3.6.3</span>
+        <span class="version-link version-link--static">dev 3.6.5</span>
       </footer>
     </main>
 
@@ -653,6 +767,274 @@
           <button type="button" id="btn-invite-later" class="btn btn--secondary tactile">
             Ver depois
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 4: Sala de Chat em Tempo Real do Hub (Etapa 2) -->
+    <div
+      id="lobby-chat-room-modal"
+      class="qg-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lobby-chat-modal-title"
+      hidden
+    >
+      <div class="qg-modal-card hub-chat-modal-card">
+        <div class="qg-modal-head hub-modal-head hub-chat-modal-head">
+          <div class="hub-chat-modal-head__info">
+            <div id="lobby-chat-modal-badges" class="hub-room-card__badges"></div>
+            <h3 id="lobby-chat-modal-title" class="qg-modal-title">Sala de Chat</h3>
+            <p id="lobby-chat-modal-meta" class="qg-modal-subtitle">0 participantes</p>
+          </div>
+          <div class="hub-chat-modal-actions">
+            <button type="button" id="btn-chat-modal-start-match" class="btn btn--amber btn--sm tactile">
+              🎮 Partida
+            </button>
+            <button type="button" id="btn-chat-modal-invite" class="btn btn--secondary btn--sm tactile">
+              + Convidar
+            </button>
+            <button type="button" id="btn-chat-modal-leave" class="btn btn--secondary btn--sm tactile" hidden>
+              Sair
+            </button>
+            <button type="button" id="btn-chat-modal-close-room" class="btn btn--danger-outline btn--sm tactile" hidden>
+              Encerrar
+            </button>
+            <button type="button" id="btn-chat-modal-close" class="btn btn--secondary btn--sm tactile">
+              Fechar
+            </button>
+          </div>
+        </div>
+
+        <div id="lobby-chat-modal-messages" class="hub-chat-messages" aria-live="polite"></div>
+
+        <form id="lobby-chat-modal-form" class="hub-chat-composer">
+          <input
+            id="lobby-chat-modal-input"
+            type="text"
+            class="field-input"
+            placeholder="Digite sua mensagem..."
+            maxlength="500"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" id="btn-chat-modal-send" class="btn btn--primary tactile">
+            Enviar
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal 5: Convidar Amigos para Sala Existente (Etapa 2) -->
+    <div
+      id="lobby-room-invite-modal"
+      class="qg-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lobby-room-invite-title"
+      hidden
+    >
+      <div class="qg-modal-card hub-modal-card">
+        <div class="qg-modal-head hub-modal-head">
+          <div>
+            <h3 id="lobby-room-invite-title" class="qg-modal-title">Convidar amigos para a sala</h3>
+            <p id="lobby-room-invite-subtitle" class="qg-modal-subtitle">
+              Apenas amigos confirmados podem receber convite direto de sala
+            </p>
+          </div>
+          <button type="button" id="btn-close-room-invite-modal" class="btn btn--secondary btn--sm tactile">
+            Fechar
+          </button>
+        </div>
+
+        <div class="qg-modal-body">
+          <div class="field-group">
+            <label class="field-label" for="lobby-room-invite-search">Buscar amigo</label>
+            <input
+              id="lobby-room-invite-search"
+              type="search"
+              class="field-input"
+              placeholder="Digite o nome ou @usuario..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div id="lobby-room-invite-nonfriend-alert" class="hub-friend-warning" hidden>
+            <span id="lobby-room-invite-nonfriend-text">
+              Esse usuário ainda não é seu amigo. Envie primeiro uma solicitação de amizade!
+            </span>
+            <button type="button" id="btn-jump-to-friends-from-invite" class="btn btn--secondary btn--sm tactile">
+              Adicionar amigo
+            </button>
+          </div>
+
+          <div id="lobby-room-invite-friends-list" class="hub-notifications-list"></div>
+        </div>
+
+        <div class="qg-modal-footer">
+          <button type="button" id="btn-done-room-invite-modal" class="btn btn--primary tactile">
+            Concluir
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal 6: Configurar Partida & Sala de Espera (Etapa 3) -->
+    <div
+      id="lobby-match-config-modal"
+      class="qg-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="match-modal-heading"
+      hidden
+    >
+      <div class="qg-modal-card hub-modal-card hub-match-modal-card">
+        <div class="qg-modal-head hub-modal-head">
+          <div>
+            <h3 id="match-modal-heading" class="qg-modal-title">🎮 Configurar Partida</h3>
+            <p id="match-modal-subheading" class="qg-modal-subtitle">
+              Escolha o jogo, ajuste as regras e convide amigos da sua lista
+            </p>
+          </div>
+          <button type="button" id="btn-close-match-config-modal" class="btn btn--secondary btn--sm tactile">
+            Fechar
+          </button>
+        </div>
+
+        <!-- Visão A: Configuração Inicial da Partida -->
+        <div id="match-config-view" class="qg-modal-body">
+          <form id="lobby-match-config-form" class="hub-match-form">
+            <div class="field-group">
+              <label class="field-label" for="match-config-game">Jogo</label>
+              <select id="match-config-game" class="field-select">
+                <option value="quem_sou_eu">🎭 Quem Sou Eu (Disponível na Etapa 4)</option>
+                <option value="brawl_squad">⭐ Esquadrão Brawl (Estrutura futura)</option>
+                <option value="quiz_qg">🧠 Quiz do QG (Estrutura futura)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="match-config-title">Nome / título da partida</label>
+              <input
+                id="match-config-title"
+                type="text"
+                maxlength="52"
+                class="field-input"
+                placeholder="Ex.: Quem Sou Eu da Família"
+                required
+              />
+            </div>
+
+            <div class="hub-match-config-grid">
+              <div class="field-group">
+                <label class="field-label" for="match-config-category">Categoria / Tema</label>
+                <select id="match-config-category" class="field-select">
+                  <option value="Misto">🎲 Misto</option>
+                  <option value="Personagem">🦸 Personagem</option>
+                  <option value="Objeto">📦 Objeto</option>
+                  <option value="Comida">🍕 Comida</option>
+                  <option value="Animais">🐾 Animais</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="match-config-rounds">Rodadas</label>
+                <select id="match-config-rounds" class="field-select">
+                  <option value="3">3 rodadas</option>
+                  <option value="5" selected>5 rodadas</option>
+                  <option value="8">8 rodadas</option>
+                  <option value="10">10 rodadas</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="match-config-time">Tempo por rodada</label>
+                <select id="match-config-time" class="field-select">
+                  <option value="60">1 min (60s)</option>
+                  <option value="90" selected>1m30 (90s)</option>
+                  <option value="120">2 min (120s)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="hub-room-friends-picker">
+              <label class="field-label" for="match-friend-filter">Convidar amigos da sua lista</label>
+              <input
+                id="match-friend-filter"
+                type="search"
+                class="field-input"
+                placeholder="Filtrar amigos confirmados ou verificar nome..."
+                autocomplete="off"
+              />
+              <div id="match-nonfriend-alert" class="hub-friend-warning" hidden>
+                <span id="match-nonfriend-text">
+                  Você só pode convidar para a partida quem já está na sua lista de amigos. Envie primeiro um pedido de amizade!
+                </span>
+                <button type="button" id="btn-jump-to-friends-from-match" class="btn btn--secondary btn--sm tactile">
+                  Ir para Amigos
+                </button>
+              </div>
+              <div id="match-friends-checklist" class="hub-friends-check-grid"></div>
+            </div>
+
+            <div class="qg-modal-footer hub-match-form-footer">
+              <button type="button" id="btn-cancel-match-config" class="btn btn--secondary tactile">
+                Cancelar
+              </button>
+              <button type="submit" id="btn-submit-match-config" class="btn btn--primary tactile">
+                Criar partida e convidar amigos
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Visão B: Sala de Espera e Confirmações em Tempo Real -->
+        <div id="match-waiting-view" class="qg-modal-body" hidden>
+          <div class="hub-match-waiting-hero">
+            <div class="hub-room-card__badges" id="match-waiting-badges"></div>
+            <h4 id="match-waiting-title" class="hub-match-waiting-hero__title">Partida</h4>
+            <p id="match-waiting-meta" class="hub-match-waiting-hero__meta"></p>
+          </div>
+
+          <div class="hub-match-waiting-block">
+            <h5 class="hub-match-waiting-block__title">Confirmações dos convidados</h5>
+            <div id="match-waiting-participants-list" class="hub-match-wait-list"></div>
+          </div>
+
+          <div id="match-waiting-invite-more-wrap" class="hub-match-waiting-block" hidden>
+            <label class="field-label" for="match-waiting-more-filter">Convidar mais amigos confirmados</label>
+            <input
+              id="match-waiting-more-filter"
+              type="search"
+              class="field-input"
+              placeholder="Buscar amigo para convidar..."
+              autocomplete="off"
+            />
+            <div id="match-waiting-nonfriend-alert" class="hub-friend-warning" hidden>
+              <span id="match-waiting-nonfriend-text">
+                Somente amigos confirmados podem receber convite de partida.
+              </span>
+              <button type="button" id="btn-jump-to-friends-from-wait" class="btn btn--secondary btn--sm tactile">
+                Ir para Amigos
+              </button>
+            </div>
+            <div id="match-waiting-more-list" class="hub-notifications-list"></div>
+          </div>
+
+          <div class="qg-modal-footer hub-match-waiting-footer">
+            <button type="button" id="btn-match-start-now" class="btn btn--success tactile" hidden>
+              🚀 Iniciar a partida
+            </button>
+            <button type="button" id="btn-match-enter-now" class="btn btn--primary tactile" hidden>
+              🚀 Entrar na partida
+            </button>
+            <button type="button" id="btn-match-end-now" class="btn btn--danger-outline tactile" hidden>
+              🗑️ Encerrar e excluir
+            </button>
+            <button type="button" id="btn-match-waiting-close" class="btn btn--secondary tactile">
+              Voltar ao Lobby
+            </button>
+          </div>
         </div>
       </div>
     </div>
