@@ -5151,6 +5151,7 @@
   // 5. Controlador da Página de Validação (Versão mais recente no topo)
   // =========================================================================
   function initValidationPage(service) {
+    const actionPlanContainer = document.getElementById('qa-action-plan-container');
     const accordionContainer = document.getElementById('qa-accordion-container');
     const countOkEl = document.getElementById('qa-count-ok');
     const countErrEl = document.getElementById('qa-count-err');
@@ -5244,7 +5245,7 @@
       (document.body && document.body.getAttribute('data-version-label')) ||
       (service.getLatestVersionLabel && service.getLatestVersionLabel()) ||
       service.buildVersion ||
-      'MVP.1';
+      'dev 3.6.2';
     const currentVersionSlug = currentVersionLabel.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_.-]/g, '');
     const currentVersionFileTag = currentVersionLabel.toLowerCase().replace(/\s+/g, '_');
 
@@ -5286,9 +5287,13 @@
     const openLayers = focusSubParam
       ? new Set([focusVerParam || 'versao_2_0', focusSubParam])
       : new Set([
-          'mvp_1',
-          'mvp1_chat_portatil',
+          'plano_acao_proximo_passo',
+          'etapa_1_lobby_notificacoes',
+          'etapa_2_salas_chat',
+          'etapa_3_partida_placeholder',
+          'etapa_4_integracao_jogos',
           'dev_3_0',
+          'dev3_6_2_plano_acao',
           'dev3_6_1_nav_export',
           'dev3_6_firestore_connection',
           'dev3_5_login_firestore_fix',
@@ -5303,6 +5308,7 @@
 
     function resolveItemVersionGroup(item) {
       if (item.versionGroup) return item.versionGroup;
+      if (item.moduleGroup === 'plano_acao') return 'plano_acao';
       if (item.moduleGroup === 'modulo_mvp1') return 'mvp_1';
       if (item.moduleGroup === 'modulo_5') return 'dev_3_0';
       if (item.moduleGroup === 'modulo_4') return 'versao_2_0';
@@ -5311,6 +5317,7 @@
 
     function resolveItemSubGroup(item) {
       if (item.subGroup) return item.subGroup;
+      if (item.moduleGroup === 'plano_acao') return 'etapa_1_lobby_notificacoes';
       if (item.moduleGroup === 'modulo_mvp1') return 'mvp1_chat_portatil';
       if (item.moduleGroup === 'modulo_5') return 'dev3_deploy_ftp';
       if (item.moduleGroup === 'modulo_4') return 'v2_layout_estrutura';
@@ -5331,10 +5338,12 @@
         const note = (item.note || '').trim() || 'Sem observação adicional.';
         const verGroup = resolveItemVersionGroup(item);
         const modLabel =
-          verGroup === 'mvp_1'
+          verGroup === 'plano_acao'
+            ? 'Plano de Ação · ' + (item.subversion || 'Etapa')
+            : verGroup === 'mvp_1'
             ? (item.subversion || 'MVP.1')
             : verGroup === 'dev_3_0'
-            ? (item.subversion ? 'dev ' + item.subversion : 'dev 3.6.1')
+            ? (item.subversion ? 'dev ' + item.subversion : currentVersionLabel)
             : verGroup === 'versao_2_0'
             ? 'Versão 2.0'
             : item.moduleGroup === 'modulo_1'
@@ -5368,28 +5377,57 @@
       return lines.join('\n');
     }
 
-    function getValidationVersionStructure() {
+    function getActionPlanStructure() {
       return [
         {
-          key: 'mvp_1',
-          title: 'MVP.1 — Chat Família Portátil (Pasta chat-portatil/)',
-          subtitle: 'Entrega atual no topo · Pacote 100% autocontido para subir direto na public_html',
-          note: 'Marco MVP.1: criação da pasta portátil chat-portatil/ (index.html, firebase-config.js, chat.css e chat.js) com identificação instantânea (Papai, Miguel e Sophia), 3 salas em tempo real no Firestore, som/alerta visual, câmera vs galeria com compressão client-side e gravação/reprodução de áudio no PC e Android, sem alterar a lógica do Hub principal.',
+          key: 'plano_acao_proximo_passo',
+          title: 'Plano de Ação para o Próximo Passo',
+          subtitle: 'Etapas planejadas antes das versões · Marque cada entrega conforme for desenvolvendo',
+          note: '',
           subGroups: [
             {
-              key: 'mvp1_chat_portatil',
-              title: 'Módulo MVP.1 — Pasta chat-portatil/ Autocontida (3 Salas, Mídia e Áudio)',
-              subtitle: 'Caminhos relativos, firebase-config.js pronto para colar as chaves, tempo real, foto e microfone',
+              key: 'etapa_1_lobby_notificacoes',
+              title: 'Etapa 1 — Lobby do Perfil, Sininho, Amizades e Notificações',
+              subtitle: 'Perfil no Lobby, modal do sininho (10 últimas + Exibir todas), popups de convite e lista de amigos',
+              note: '',
+            },
+            {
+              key: 'etapa_2_salas_chat',
+              title: 'Etapa 2 — Salas de Chat (Fixas e Temporárias) e Convites de Sala',
+              subtitle: 'Lista/criação de salas por permissão, salas temporárias com expiração e convites via notificação',
+              note: '',
+            },
+            {
+              key: 'etapa_3_partida_placeholder',
+              title: 'Etapa 3 — Camada de Configuração de Partida e Página Temporária (Placeholder)',
+              subtitle: 'Modal de configuração da partida, convites aos amigos e espaço temporário "em construção"',
+              note: '',
+            },
+            {
+              key: 'etapa_4_integracao_jogos',
+              title: 'Etapa 4 — Integração dos Jogos Prontos e Refinamentos',
+              subtitle: 'Conectar Quem Sou Eu e demais jogos prontos, evoluir moderação de chat e revisar escalonamento',
               note: '',
             },
           ],
         },
+      ];
+    }
+
+    function getValidationVersionStructure() {
+      return [
         {
           key: 'dev_3_0',
-          title: 'dev 3.6.1 — Navegação Admin, Conexão Firestore & Base dev 3.x',
-          subtitle: 'Entregas anteriores da linha dev 3.x preservadas integralmente',
-          note: 'Atualização dev 3.6.1: removido o botão flutuante de versão (mantendo dev 3.6.1 no rodapé), acesso à validação restrito ao menu Admin do Papai (canto inferior esquerdo), seção "Ideias para o futuro / para não esquecer" e download consolidado do panorama (.md / .txt) — preservando integralmente 3.1, 3.2, 3.3, 3.4, 3.5 e 3.6.',
+          title: currentVersionLabel + ' — Plano de Ação na Validação, Navegação Admin & Base dev 3.x',
+          subtitle: 'Entrega atual no topo · Plano de Ação em sanfonas antes das versões, sem botão flutuante e exportação .MD/.TXT',
+          note: 'Atualização dev 3.6.2: adicionada a seção "Plano de Ação para o Próximo Passo" (Etapas 1 a 4) logo antes das versões na validacao.html mantendo o mesmo padrão visual/checkboxes e preservando integralmente MVP.1, dev 3.1 a 3.6.1, Versão 2.0 e Versão 1.0 congelada.',
           subGroups: [
+            {
+              key: 'dev3_6_2_plano_acao',
+              title: 'Módulo 3.6.2 — Plano de Ação para o Próximo Passo & Versionamento dev 3.6.2',
+              subtitle: 'Sanfonas das Etapas 1 a 4 antes das versões e atualização sequencial de rodapé',
+              note: '',
+            },
             {
               key: 'dev3_6_1_nav_export',
               title: 'Módulo 3.6.1 — Navegação Admin da Validação, Rodapé & Exportação .MD/.TXT',
@@ -5430,6 +5468,20 @@
               key: 'dev3_deploy_ftp',
               title: 'Módulo 3.1 — Deploy FTP Estável & Estrutura em dev.qgdopapai.com.br',
               subtitle: 'Envio completo sem ECONNRESET/425, carregamento de páginas/pastas e caminhos relativos',
+              note: '',
+            },
+          ],
+        },
+        {
+          key: 'mvp_1',
+          title: 'MVP.1 — Chat Família Portátil (Pasta chat-portatil/)',
+          subtitle: 'Pacote paralelo 100% autocontido preservado · Pronto para subir direto na public_html',
+          note: 'Marco MVP.1: criação da pasta portátil chat-portatil/ (index.html, firebase-config.js, chat.css e chat.js) com identificação instantânea (Papai, Miguel e Sophia), 3 salas em tempo real no Firestore, som/alerta visual, câmera vs galeria com compressão client-side e gravação/reprodução de áudio no PC e Android, sem alterar a lógica do Hub principal.',
+          subGroups: [
+            {
+              key: 'mvp1_chat_portatil',
+              title: 'Módulo MVP.1 — Pasta chat-portatil/ Autocontida (3 Salas, Mídia e Áudio)',
+              subtitle: 'Caminhos relativos, firebase-config.js pronto para colar as chaves, tempo real, foto e microfone',
               note: '',
             },
           ],
@@ -5548,11 +5600,11 @@
         );
       }
 
-      const versionStructure = getValidationVersionStructure();
+      const allSectionsStructure = getActionPlanStructure().concat(getValidationVersionStructure());
       lines.push('');
-      lines.push(isMd ? '## Checklist por Versão e Módulo' : '=== CHECKLIST POR VERSÃO E MÓDULO ===');
+      lines.push(isMd ? '## Plano de Ação e Checklist por Versão e Módulo' : '=== PLANO DE AÇÃO E CHECKLIST POR VERSÃO E MÓDULO ===');
 
-      versionStructure.forEach(function (ver) {
+      allSectionsStructure.forEach(function (ver) {
         const verItems = ver.subGroups.reduce(function (acc, sg) {
           return acc.concat(groupedBySub.get(sg.key) || []);
         }, []);
@@ -5793,13 +5845,157 @@
       return card;
     }
 
+    function buildAccordionLayerElement(ver, groupedBySub) {
+      const versionItems = ver.subGroups.reduce(function (acc, sg) {
+        return acc.concat(groupedBySub.get(sg.key) || []);
+      }, []);
+      const okInVersion = versionItems.filter(function (i) { return i.status === 'ok'; }).length;
+      const allVersionOk = versionItems.length > 0 && okInVersion === versionItems.length;
+      const isVerOpen = openLayers.has(ver.key);
+
+      const verLayer = document.createElement('article');
+      verLayer.className =
+        'qa-version-layer' +
+        (isVerOpen ? ' is-open' : '') +
+        (allVersionOk ? ' is-all-ok' : '');
+
+      const verHeader = document.createElement('button');
+      verHeader.type = 'button';
+      verHeader.className = 'qa-version-header tactile';
+      verHeader.setAttribute('aria-expanded', isVerOpen ? 'true' : 'false');
+
+      const verLeft = document.createElement('div');
+      const verH2 = document.createElement('h2');
+      verH2.className = 'qa-version-header__title';
+      verH2.textContent = ver.title;
+
+      const verSub = document.createElement('p');
+      verSub.className = 'qa-version-header__sub';
+      verSub.textContent = allVersionOk
+        ? 'Tudo funcionando nesta camada!'
+        : ver.subtitle;
+
+      verLeft.appendChild(verH2);
+      verLeft.appendChild(verSub);
+
+      const verRight = document.createElement('div');
+      verRight.className = 'qa-version-header__right';
+
+      const verCount = document.createElement('span');
+      verCount.className = 'qa-version-count';
+      verCount.textContent = okInVersion + '/' + versionItems.length;
+
+      verRight.appendChild(verCount);
+      verRight.insertAdjacentHTML(
+        'beforeend',
+        '<svg class="qa-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+      );
+
+      verHeader.appendChild(verLeft);
+      verHeader.appendChild(verRight);
+      verHeader.addEventListener('click', function () {
+        if (openLayers.has(ver.key)) openLayers.delete(ver.key);
+        else openLayers.add(ver.key);
+        verLayer.classList.toggle('is-open', openLayers.has(ver.key));
+        verHeader.setAttribute('aria-expanded', openLayers.has(ver.key) ? 'true' : 'false');
+      });
+
+      const verBody = document.createElement('div');
+      verBody.className = 'qa-version-body';
+
+      if (ver.note) {
+        const noteBox = document.createElement('p');
+        noteBox.className = 'qa-subversion-note';
+        noteBox.textContent = ver.note;
+        verBody.appendChild(noteBox);
+      }
+
+      const nestedStack = document.createElement('div');
+      nestedStack.className = 'qa-nested-stack';
+
+      ver.subGroups.forEach(function (sg) {
+        const groupItems = groupedBySub.get(sg.key) || [];
+        const okInGroup = groupItems.filter(function (i) { return i.status === 'ok'; }).length;
+        const allOk = groupItems.length > 0 && okInGroup === groupItems.length;
+        const isSubOpen = openLayers.has(sg.key);
+
+        const subLayer = document.createElement('section');
+        subLayer.id = 'qa-sub-' + sg.key;
+        subLayer.className =
+          'qa-sub-layer' +
+          (isSubOpen ? ' is-open' : '') +
+          (allOk ? ' is-all-ok' : '');
+
+        const subHeader = document.createElement('button');
+        subHeader.type = 'button';
+        subHeader.className = 'qa-sub-header tactile';
+        subHeader.setAttribute('aria-expanded', isSubOpen ? 'true' : 'false');
+
+        const subLeft = document.createElement('div');
+        const subH3 = document.createElement('h3');
+        subH3.className = 'qa-sub-header__title';
+        subH3.textContent = sg.title;
+
+        const subP = document.createElement('p');
+        subP.className = 'qa-sub-header__sub';
+        subP.textContent = allOk ? 'Tudo funcionando nesta área!' : sg.subtitle;
+
+        subLeft.appendChild(subH3);
+        subLeft.appendChild(subP);
+
+        const subRight = document.createElement('div');
+        subRight.className = 'qa-version-header__right';
+
+        const subCount = document.createElement('span');
+        subCount.className = 'qa-version-count';
+        subCount.textContent = okInGroup + '/' + groupItems.length;
+
+        subRight.appendChild(subCount);
+        subRight.insertAdjacentHTML(
+          'beforeend',
+          '<svg class="qa-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+        );
+
+        subHeader.appendChild(subLeft);
+        subHeader.appendChild(subRight);
+        subHeader.addEventListener('click', function () {
+          if (openLayers.has(sg.key)) openLayers.delete(sg.key);
+          else openLayers.add(sg.key);
+          subLayer.classList.toggle('is-open', openLayers.has(sg.key));
+          subHeader.setAttribute('aria-expanded', openLayers.has(sg.key) ? 'true' : 'false');
+        });
+
+        const subBody = document.createElement('div');
+        subBody.className = 'qa-sub-body';
+
+        if (sg.note) {
+          const sgNote = document.createElement('p');
+          sgNote.className = 'qa-subversion-note';
+          sgNote.textContent = sg.note;
+          subBody.appendChild(sgNote);
+        }
+
+        const listDiv = document.createElement('div');
+        listDiv.className = 'qa-list';
+        groupItems.forEach(function (item) {
+          listDiv.appendChild(createValidationItemCard(item));
+        });
+
+        subBody.appendChild(listDiv);
+        subLayer.appendChild(subHeader);
+        subLayer.appendChild(subBody);
+        nestedStack.appendChild(subLayer);
+      });
+
+      verBody.appendChild(nestedStack);
+      verLayer.appendChild(verHeader);
+      verLayer.appendChild(verBody);
+      return verLayer;
+    }
+
     function renderAccordions(items) {
       itemsCache = items || [];
       updateSummaryAndPreview(itemsCache);
-      if (!accordionContainer) return;
-
-      // Versão mais recente sempre no topo (dev 3.x primeiro, Versão 2.0 abaixo e Versão 1.0 congelada no final)
-      const versionStructure = getValidationVersionStructure();
 
       const groupedBySub = new Map();
       itemsCache.forEach(function (item) {
@@ -5808,154 +6004,21 @@
         groupedBySub.get(subKey).push(item);
       });
 
+      if (actionPlanContainer) {
+        actionPlanContainer.innerHTML = '';
+        getActionPlanStructure().forEach(function (layer) {
+          actionPlanContainer.appendChild(buildAccordionLayerElement(layer, groupedBySub));
+        });
+      }
+
+      if (!accordionContainer) return;
+
+      // Versão mais recente sempre no topo (dev 3.x primeiro, MVP.1, Versão 2.0 e Versão 1.0 congelada no final)
+      const versionStructure = getValidationVersionStructure();
       accordionContainer.innerHTML = '';
 
       versionStructure.forEach(function (ver) {
-        const versionItems = ver.subGroups.reduce(function (acc, sg) {
-          return acc.concat(groupedBySub.get(sg.key) || []);
-        }, []);
-        const okInVersion = versionItems.filter(function (i) { return i.status === 'ok'; }).length;
-        const allVersionOk = versionItems.length > 0 && okInVersion === versionItems.length;
-        const isVerOpen = openLayers.has(ver.key);
-
-        const verLayer = document.createElement('article');
-        verLayer.className =
-          'qa-version-layer' +
-          (isVerOpen ? ' is-open' : '') +
-          (allVersionOk ? ' is-all-ok' : '');
-
-        const verHeader = document.createElement('button');
-        verHeader.type = 'button';
-        verHeader.className = 'qa-version-header tactile';
-        verHeader.setAttribute('aria-expanded', isVerOpen ? 'true' : 'false');
-
-        const verLeft = document.createElement('div');
-        const verH2 = document.createElement('h2');
-        verH2.className = 'qa-version-header__title';
-        verH2.textContent = ver.title;
-
-        const verSub = document.createElement('p');
-        verSub.className = 'qa-version-header__sub';
-        verSub.textContent = allVersionOk
-          ? 'Tudo funcionando nesta versão!'
-          : ver.subtitle;
-
-        verLeft.appendChild(verH2);
-        verLeft.appendChild(verSub);
-
-        const verRight = document.createElement('div');
-        verRight.className = 'qa-version-header__right';
-
-        const verCount = document.createElement('span');
-        verCount.className = 'qa-version-count';
-        verCount.textContent = okInVersion + '/' + versionItems.length;
-
-        verRight.appendChild(verCount);
-        verRight.insertAdjacentHTML(
-          'beforeend',
-          '<svg class="qa-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
-        );
-
-        verHeader.appendChild(verLeft);
-        verHeader.appendChild(verRight);
-        verHeader.addEventListener('click', function () {
-          if (openLayers.has(ver.key)) openLayers.delete(ver.key);
-          else openLayers.add(ver.key);
-          verLayer.classList.toggle('is-open', openLayers.has(ver.key));
-          verHeader.setAttribute('aria-expanded', openLayers.has(ver.key) ? 'true' : 'false');
-        });
-
-        const verBody = document.createElement('div');
-        verBody.className = 'qa-version-body';
-
-        if (ver.note) {
-          const noteBox = document.createElement('p');
-          noteBox.className = 'qa-subversion-note';
-          noteBox.textContent = ver.note;
-          verBody.appendChild(noteBox);
-        }
-
-        const nestedStack = document.createElement('div');
-        nestedStack.className = 'qa-nested-stack';
-
-        ver.subGroups.forEach(function (sg) {
-          const groupItems = groupedBySub.get(sg.key) || [];
-          const okInGroup = groupItems.filter(function (i) { return i.status === 'ok'; }).length;
-          const allOk = groupItems.length > 0 && okInGroup === groupItems.length;
-          const isSubOpen = openLayers.has(sg.key);
-
-          const subLayer = document.createElement('section');
-          subLayer.id = 'qa-sub-' + sg.key;
-          subLayer.className =
-            'qa-sub-layer' +
-            (isSubOpen ? ' is-open' : '') +
-            (allOk ? ' is-all-ok' : '');
-
-          const subHeader = document.createElement('button');
-          subHeader.type = 'button';
-          subHeader.className = 'qa-sub-header tactile';
-          subHeader.setAttribute('aria-expanded', isSubOpen ? 'true' : 'false');
-
-          const subLeft = document.createElement('div');
-          const subH3 = document.createElement('h3');
-          subH3.className = 'qa-sub-header__title';
-          subH3.textContent = sg.title;
-
-          const subP = document.createElement('p');
-          subP.className = 'qa-sub-header__sub';
-          subP.textContent = allOk ? 'Tudo funcionando nesta área!' : sg.subtitle;
-
-          subLeft.appendChild(subH3);
-          subLeft.appendChild(subP);
-
-          const subRight = document.createElement('div');
-          subRight.className = 'qa-version-header__right';
-
-          const subCount = document.createElement('span');
-          subCount.className = 'qa-version-count';
-          subCount.textContent = okInGroup + '/' + groupItems.length;
-
-          subRight.appendChild(subCount);
-          subRight.insertAdjacentHTML(
-            'beforeend',
-            '<svg class="qa-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
-          );
-
-          subHeader.appendChild(subLeft);
-          subHeader.appendChild(subRight);
-          subHeader.addEventListener('click', function () {
-            if (openLayers.has(sg.key)) openLayers.delete(sg.key);
-            else openLayers.add(sg.key);
-            subLayer.classList.toggle('is-open', openLayers.has(sg.key));
-            subHeader.setAttribute('aria-expanded', openLayers.has(sg.key) ? 'true' : 'false');
-          });
-
-          const subBody = document.createElement('div');
-          subBody.className = 'qa-sub-body';
-
-          if (sg.note) {
-            const sgNote = document.createElement('p');
-            sgNote.className = 'qa-subversion-note';
-            sgNote.textContent = sg.note;
-            subBody.appendChild(sgNote);
-          }
-
-          const listDiv = document.createElement('div');
-          listDiv.className = 'qa-list';
-          groupItems.forEach(function (item) {
-            listDiv.appendChild(createValidationItemCard(item));
-          });
-
-          subBody.appendChild(listDiv);
-          subLayer.appendChild(subHeader);
-          subLayer.appendChild(subBody);
-          nestedStack.appendChild(subLayer);
-        });
-
-        verBody.appendChild(nestedStack);
-        verLayer.appendChild(verHeader);
-        verLayer.appendChild(verBody);
-        accordionContainer.appendChild(verLayer);
+        accordionContainer.appendChild(buildAccordionLayerElement(ver, groupedBySub));
       });
 
       if ((focusItemParam || focusSubParam) && !hasScrolledToFocusItem) {

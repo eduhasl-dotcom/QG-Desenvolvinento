@@ -1429,6 +1429,10 @@ textarea {
   gap: 14px;
 }
 
+.qa-accordion-stack + .qa-accordion-stack {
+  margin-top: 14px;
+}
+
 .qa-version-layer {
   background: var(--bg-surface);
   border: 1.5px solid var(--border-hairline);

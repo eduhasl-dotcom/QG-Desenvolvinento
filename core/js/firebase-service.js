@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6.1)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6.2)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
@@ -26,7 +26,7 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const LATEST_DEV_SUBVERSION = '3.6.1';
+  const LATEST_DEV_SUBVERSION = '3.6.2';
   const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
@@ -1081,6 +1081,131 @@
       subversion: '2.1',
       title: '[2.1] Módulo Rotinas — Estágio, ativação e aviso amigável no usuário',
       description: 'Controlado pelo Admin com estágio editável, ativação/desativação em qg_config e aviso amigável no ambiente do usuário.',
+      status: 'pending',
+      note: '',
+    },
+
+    // --- Plano de Ação para o Próximo Passo (Etapas 1 a 4) ---
+    {
+      id: 'plano_e1_lobby_perfil',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_1_lobby_notificacoes',
+      subversion: 'Etapa 1',
+      title: 'Carregar o Lobby/perfil do usuário logado',
+      description: 'Carregar o Lobby/perfil do usuário logado (nome, avatar, recado/bio, atalhos conforme permissão).',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'plano_e1_sininho_notificacoes',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_1_lobby_notificacoes',
+      subversion: 'Etapa 1',
+      title: 'Sininho de notificações abrindo camada/modal na própria tela',
+      description: 'Sininho de notificações abrindo camada/modal na própria tela (limite de 10 notificações, destacando lidas e não lidas, com botão "Exibir todas").',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'plano_e1_convites_popup_som',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_1_lobby_notificacoes',
+      subversion: 'Etapa 1',
+      title: 'Convites de amizade, chat e sala de jogo (online com som / offline ao logar)',
+      description: 'Exibir popup/camadinha com som discreto se o usuário estiver online no momento, ou exibir como uma das primeiras camadas ao logar caso estivesse offline (permitindo clicar no nome para abrir a camadinha de perfil público antes de aceitar/recusar).',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'plano_e1_amigos_perfil_publico',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_1_lobby_notificacoes',
+      subversion: 'Etapa 1',
+      title: 'Lista de amigos e camadinha de perfil público com exigência de amizade',
+      description: 'Lista de amigos e camadinha de perfil público com dados leves do Hub (nome de usuário, jogos que curte, pontuação futura, mensagem/"quem sou eu"), exigindo amizade antes de convidar para sala/jogo.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'plano_e2_lista_criacao_salas',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_2_salas_chat',
+      subversion: 'Etapa 2',
+      title: 'Lista de chats/salas do usuário e criação conforme permissão',
+      description: 'Lista de chats/salas do usuário e criação de novas salas conforme permissão.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'plano_e2_salas_fixas_temporarias',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_2_salas_chat',
+      subversion: 'Etapa 2',
+      title: 'Diferenciação entre salas fixas e salas temporárias com expiração',
+      description: 'Diferenciação entre salas fixas e salas temporárias (que expiram/somem quando encerradas ou após tempo sem atividade).',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'plano_e2_convite_sala_chat',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_2_salas_chat',
+      subversion: 'Etapa 2',
+      title: 'Convite para salas de chat via fluxo de notificação/aceite',
+      description: 'Convite para salas de chat usando o fluxo de notificação/aceite.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'plano_e3_config_partida_convite',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_3_partida_placeholder',
+      subversion: 'Etapa 3',
+      title: 'Camada/modal de configuração da partida e convite aos amigos',
+      description: 'Camada/modal de configuração da partida (ex.: Quem Sou Eu) e convite aos amigos da lista.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'plano_e3_espaco_temporario_placeholder',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_3_partida_placeholder',
+      subversion: 'Etapa 3',
+      title: 'Página/espaço temporário "em construção" com limpeza automática',
+      description: 'Ao iniciar e com confirmação dos convidados, abrir página/espaço temporário exibindo aviso de "em construção" (com remoção/limpeza automática quando todos saírem ou encerrarem), deixando a mecânica completa do jogo para depois.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'plano_e4_jogos_moderacao_escalonamento',
+      moduleGroup: 'plano_acao',
+      versionGroup: 'plano_acao',
+      subGroup: 'etapa_4_integracao_jogos',
+      subversion: 'Etapa 4',
+      title: 'Conectar Quem Sou Eu e jogos prontos, evoluir moderação e escalonamento',
+      description: 'Conectar o jogo Quem Sou Eu (e demais jogos já criados) no lugar do aviso de "em construção", evoluir moderação de chat e revisar escalonamento.',
+      status: 'pending',
+      note: '',
+    },
+
+    // --- dev 3.6.2 — Plano de Ação na Validação & Versionamento ---
+    {
+      id: 'dev3_6_2_plano_acao_validacao',
+      moduleGroup: 'modulo_5',
+      versionGroup: 'dev_3_0',
+      subGroup: 'dev3_6_2_plano_acao',
+      subversion: '3.6.2',
+      title: '[dev 3.6.2] Camada "Plano de Ação para o Próximo Passo" antes das versões na validação',
+      description: 'Confere as 4 sanfonas das Etapas 1 a 4 antes das versões na validacao.html com checkboxes, status e observações no mesmo padrão visual, além da atualização de versão para dev 3.6.2.',
       status: 'pending',
       note: '',
     },
