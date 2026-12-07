@@ -76,6 +76,7 @@ export default defineConfig(() => {
           validacao: path.resolve(__dirname, 'validacao.html'),
           salaDeComando: path.resolve(__dirname, 'sala-de-comando.html'),
           partidaTemporaria: path.resolve(__dirname, 'partida-temporaria.html'),
+          perfil: path.resolve(__dirname, 'perfil.html'),
         },
       },
     },

@@ -15,12 +15,12 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.5" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.6.5"></script>
-    <script src="core/js/firebase-service.js?v=dev3.6.5" defer></script>
-    <script src="modulos/chat/js/chat-permissions.js?v=dev3.6.5" defer></script>
-    <script src="modulos/chat/js/chat-firebase.js?v=dev3.6.5" defer></script>
-    <script src="core/js/app.js?v=dev3.6.5" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev4.0.1" />
+    <script type="module" src="core/js/firebase-config.js?v=dev4.0.1"></script>
+    <script src="core/js/firebase-service.js?v=dev4.0.1" defer></script>
+    <script src="modulos/chat/js/chat-permissions.js?v=dev4.0.1" defer></script>
+    <script src="modulos/chat/js/chat-firebase.js?v=dev4.0.1" defer></script>
+    <script src="core/js/app.js?v=dev4.0.1" defer></script>
   </head>
   <body data-page="profile" data-profile="papai">
     <main class="page-shell">
@@ -73,6 +73,9 @@
           <button type="button" class="admin-nav-btn tactile" data-admin-section="matches">
             <span>🎮 Partidas Temporárias (<span id="nav-temp-matches-count">0</span>)</span>
           </button>
+          <button type="button" class="admin-nav-btn tactile" data-admin-section="profile-notes">
+            <span>💬 Recados dos Perfis (<span id="nav-profile-notes-count">0</span>)</span>
+          </button>
           <button type="button" class="admin-nav-btn tactile" data-admin-section="approvals">
             <span>✅ Aprovações (<span id="nav-pending-count">0</span>)</span>
           </button>
@@ -115,7 +118,7 @@
             <span class="admin-drawer__validation-avatar" aria-hidden="true">🛡️</span>
             <span class="admin-drawer__validation-texts">
               <span>Validação do QG</span>
-              <span class="admin-drawer__validation-sub">dev 3.6.5</span>
+              <span class="admin-drawer__validation-sub">dev 4.0.1</span>
             </span>
           </a>
         </div>
@@ -831,6 +834,29 @@
         </section>
       </div>
 
+      <!-- Seção B1: Supervisão Master de Recados dos Perfis (dev 4.0.1) -->
+      <div class="admin-section-panel" data-section="profile-notes" hidden>
+        <section class="panel-card" aria-labelledby="papai-profile-notes-title">
+          <div class="panel-card__header">
+            <div>
+              <h3 id="papai-profile-notes-title" class="panel-card__title">💬 Recados dos Perfis (Visão Master)</h3>
+              <p class="panel-card__subtitle">
+                O Papai visualiza e modera todos os recados públicos e privados de qualquer perfil do Hub
+              </p>
+            </div>
+          </div>
+          <div class="admin-profile-notes-toolbar">
+            <div class="field-group">
+              <label class="field-label" for="admin-profile-notes-filter">Filtrar por perfil de destino</label>
+              <select id="admin-profile-notes-filter" class="field-select">
+                <option value="">Todos os perfis</option>
+              </select>
+            </div>
+          </div>
+          <div id="admin-profile-notes-list" class="perfil-notes-list"></div>
+        </section>
+      </div>
+
       <!-- Seção B: Aprovações de Convites -->
       <div class="admin-section-panel" data-section="approvals" hidden>
         <section class="panel-card" aria-labelledby="papai-approvals-title">
@@ -1065,7 +1091,7 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <a href="validacao.html" class="version-link tactile" title="Abrir validação dev 3.6.5">dev 3.6.5</a>
+        <a href="validacao.html" class="version-link tactile" title="Abrir validação dev 4.0.1">dev 4.0.1</a>
       </footer>
     </main>
 

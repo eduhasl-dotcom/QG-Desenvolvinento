@@ -15,12 +15,12 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev3.6.5" />
-    <script type="module" src="core/js/firebase-config.js?v=dev3.6.5"></script>
-    <script src="core/js/firebase-service.js?v=dev3.6.5" defer></script>
-    <script src="modulos/chat/js/chat-permissions.js?v=dev3.6.5" defer></script>
-    <script src="modulos/chat/js/chat-firebase.js?v=dev3.6.5" defer></script>
-    <script src="core/js/app.js?v=dev3.6.5" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev4.0.1" />
+    <script type="module" src="core/js/firebase-config.js?v=dev4.0.1"></script>
+    <script src="core/js/firebase-service.js?v=dev4.0.1" defer></script>
+    <script src="modulos/chat/js/chat-permissions.js?v=dev4.0.1" defer></script>
+    <script src="modulos/chat/js/chat-firebase.js?v=dev4.0.1" defer></script>
+    <script src="core/js/app.js?v=dev4.0.1" defer></script>
   </head>
   <body data-page="lobby">
     <main class="page-shell">
@@ -151,6 +151,13 @@
             >
               🖼️ Galeria
             </button>
+            <a
+              id="lobby-open-perfil-btn"
+              href="perfil.html"
+              class="btn btn--secondary tactile"
+            >
+              👤 Meu Perfil &amp; Recados
+            </a>
             <a
               id="lobby-admin-btn"
               href="papai.html"
@@ -607,7 +614,7 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <span class="version-link version-link--static">dev 3.6.5</span>
+        <span class="version-link version-link--static">dev 4.0.1</span>
       </footer>
     </main>
 
@@ -705,7 +712,10 @@
         </div>
 
         <div class="qg-modal-footer">
-          <button type="button" id="btn-public-profile-friend-action" class="btn btn--primary tactile">
+          <a id="btn-public-profile-full-page" href="perfil.html" class="btn btn--primary tactile">
+            👤 Abrir Página de Perfil
+          </a>
+          <button type="button" id="btn-public-profile-friend-action" class="btn btn--secondary tactile">
             + Adicionar amigo
           </button>
           <button type="button" id="btn-public-profile-close-footer" class="btn btn--secondary tactile">

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Perfil do Integrante — QG do Papai</title>
+    <meta
+      name="description"
+      content="Página de perfil padronizada do QG do Papai: Sobre Mim, Jogos Favoritos, pedidos de amizade e Mural de Recados com privacidade."
+    />
+    <link rel="icon" type="image/png" href="assets/imagens/logo-vertical.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="core/css/style.css?v=dev4.0.1" />
+    <script type="module" src="core/js/firebase-config.js?v=dev4.0.1"></script>
+    <script src="core/js/firebase-service.js?v=dev4.0.1" defer></script>
+    <script src="core/js/app.js?v=dev4.0.1" defer></script>
+  </head>
+  <body data-page="profile-hub">
+    <main class="page-shell">
+      <!-- Barra Superior Padronizada -->
+      <header class="inner-topbar">
+        <a id="btn-perfil-back" href="lobby.html" class="back-btn tactile">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          Voltar
+        </a>
+        <h1 id="perfil-page-title" class="inner-topbar__title">Perfil do QG</h1>
+        <img
+          src="assets/imagens/logo-vertical.png"
+          alt="QG do Papai"
+          class="inner-topbar__logo"
+        />
+      </header>
+
+      <!-- Presença Online em Tempo Real -->
+      <section class="online-presence-bar" aria-live="polite" aria-label="Quem está online no QG">
+        <div class="online-presence-bar__head">
+          <h2 class="online-presence-bar__title">Quem está online agora</h2>
+        </div>
+        <div id="online-presence-content">
+          <p class="online-presence-bar__empty">Carregando presença do QG...</p>
+        </div>
+      </section>
+
+      <!-- Aviso caso acesse sem sessão ativa -->
+      <section id="perfil-no-session" class="panel-card panel-card--spaced" hidden>
+        <h2 class="panel-card__title">Entre para acessar os perfis do QG</h2>
+        <p class="panel-card__subtitle perfil-sub-gap">
+          Volte para a tela inicial e acesse com sua conta para ver perfis e enviar recados.
+        </p>
+        <a href="index.html" class="btn btn--primary btn--full tactile">Ir para a tela inicial</a>
+      </section>
+
+      <!-- Aviso caso usuário ?u= não seja encontrado -->
+      <section id="perfil-not-found-card" class="panel-card panel-card--spaced" hidden>
+        <h2 class="panel-card__title">Perfil não encontrado</h2>
+        <p class="panel-card__subtitle perfil-sub-gap">
+          Não localizamos este integrante no QG do Papai.
+        </p>
+        <a href="lobby.html" class="btn btn--primary btn--full tactile">Voltar ao Lobby</a>
+      </section>
+
+      <!-- Conteúdo Principal do Perfil -->
+      <div id="perfil-main-content" hidden>
+        <!-- Faixa informativa de supervisão Master quando Papai visualiza perfil de outro usuário -->
+        <div id="perfil-master-banner" class="perfil-master-banner" hidden>
+          <span>🛡️ Modo Supervisão Master ativo — você visualiza todos os recados públicos e privados deste perfil.</span>
+          <a href="papai.html" class="btn btn--secondary btn--sm tactile">Voltar ao Admin</a>
+        </div>
+
+        <!-- 1. Cartão Principal do Integrante -->
+        <section class="profile-hero-card" aria-label="Dados principais do perfil">
+          <div class="perfil-hero-top">
+            <div class="profile-hero__main">
+              <div class="profile-avatar-frame perfil-hero-avatar" id="perfil-avatar-frame">👤</div>
+              <div>
+                <h2 class="profile-hero__name" id="perfil-display-name">Integrante</h2>
+                <p class="profile-hero__meta" id="perfil-username">@usuario</p>
+                <div class="profile-hero__badges">
+                  <span class="hub-type-badge" id="perfil-type-badge">Perfil</span>
+                  <span class="rank-tag rank-tag--recruta" id="perfil-rank-badge">★ Recruta</span>
+                  <span class="hub-online-pill" id="perfil-status-pill">⚪ Offline</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="perfil-relation-actions" class="perfil-relation-actions"></div>
+        </section>
+
+        <!-- 2. Bloco Sobre Mim (Editável pelo dono; leitura para visitantes) -->
+        <section class="panel-card panel-card--spaced" aria-labelledby="perfil-about-title">
+          <div class="panel-card__header">
+            <div>
+              <h3 id="perfil-about-title" class="panel-card__title">Sobre Mim</h3>
+              <p class="panel-card__subtitle">Apresentação do integrante no QG</p>
+            </div>
+            <button type="button" id="btn-perfil-edit-about" class="btn btn--secondary btn--sm tactile" hidden>
+              ✏️ Editar Sobre Mim
+            </button>
+          </div>
+
+          <p id="perfil-bio-text" class="perfil-bio-paragraph">
+            Sem apresentação informada ainda.
+          </p>
+
+          <form id="perfil-about-form" class="perfil-about-form" hidden>
+            <div class="field-group">
+              <label class="field-label" for="perfil-bio-input">Sobre Mim</label>
+              <textarea
+                id="perfil-bio-input"
+                maxlength="240"
+                class="field-textarea"
+                placeholder="Conte um pouco sobre você, o que gosta de jogar e conversar no QG..."
+              ></textarea>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="perfil-games-input">Jogos favoritos / que participa (separados por vírgula)</label>
+              <input
+                id="perfil-games-input"
+                type="text"
+                maxlength="160"
+                class="field-input"
+                placeholder="Ex.: Brawl Stars, Quem Sou Eu, Minecraft"
+              />
+            </div>
+            <div class="perfil-about-form__actions">
+              <button type="submit" class="btn btn--primary btn--sm tactile">Salvar alterações</button>
+              <button type="button" id="btn-perfil-cancel-about" class="btn btn--secondary btn--sm tactile">Cancelar</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- 3. Bloco Jogos Favoritos / Que Participa -->
+        <section class="panel-card panel-card--spaced" aria-labelledby="perfil-games-title">
+          <div class="panel-card__header">
+            <div>
+              <h3 id="perfil-games-title" class="panel-card__title">🎮 Jogos Favoritos</h3>
+              <p class="panel-card__subtitle">Jogos que participa ou acompanha no Hub</p>
+            </div>
+          </div>
+          <div id="perfil-games-chips" class="hub-games-chips"></div>
+        </section>
+
+        <!-- 4. Bloco Mural de Recados (Privado por padrão + 4 ações do dono) -->
+        <section class="panel-card panel-card--spaced" aria-labelledby="perfil-mural-title">
+          <div class="panel-card__header">
+            <div>
+              <h3 id="perfil-mural-title" class="panel-card__title">💬 Mural de Recados</h3>
+              <p id="perfil-mural-subtitle" class="panel-card__subtitle">
+                Todo recado nasce privado entre quem enviou e quem recebeu
+              </p>
+            </div>
+            <span id="perfil-notes-count" class="hub-count-badge">0 recados</span>
+          </div>
+
+          <p id="perfil-privacy-hint" class="perfil-privacy-hint"></p>
+
+          <!-- Formulário de envio de recado (visível quando visitante está logado em outro perfil) -->
+          <form id="perfil-note-form" class="perfil-note-form" hidden>
+            <div class="field-group">
+              <label class="field-label" for="perfil-note-input">Deixar um recado privado neste perfil</label>
+              <textarea
+                id="perfil-note-input"
+                maxlength="400"
+                class="field-textarea"
+                placeholder="Escreva um recado, convite ou mensagem amigável..."
+                required
+              ></textarea>
+            </div>
+            <div class="perfil-note-form__footer">
+              <span class="perfil-note-form__badge">🔒 Enviado como recado privado</span>
+              <button type="submit" id="btn-perfil-send-note" class="btn btn--primary btn--sm tactile">
+                📩 Enviar recado
+              </button>
+            </div>
+          </form>
+
+          <div id="perfil-notes-list" class="perfil-notes-list"></div>
+        </section>
+      </div>
+
+      <!-- Rodapé Compacto -->
+      <footer class="compact-footer">
+        <div class="compact-footer__left">
+          <img
+            src="assets/imagens/logo-vertical.png"
+            alt="Logo QG do Papai"
+            class="footer-logo-compact"
+          />
+          <span>Feito com muito amor pelo Papai ❤️</span>
+        </div>
+        <span class="version-link version-link--static">dev 4.0.1</span>
+      </footer>
+    </main>
+
+    <div id="toast-banner" class="toast-banner" role="status" aria-live="polite"></div>
+  </body>
+</html>

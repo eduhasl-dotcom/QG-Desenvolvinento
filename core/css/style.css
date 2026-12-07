@@ -5499,4 +5499,327 @@ textarea {
   line-height: 1;
 }
 
+/* ==========================================================================
+   15. dev 4.0.1 — Página de Perfil Padronizada (perfil.html) & Mural de Recados
+   ========================================================================== */
+
+.online-user-chip {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.online-user-chip:hover {
+  border-color: #34d399;
+  background: #d1fae5;
+}
+
+.hub-chat-msg__sender-btn {
+  display: inline-block;
+  padding: 0;
+  margin-bottom: 3px;
+  border: none;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--brand-blue);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.perfil-sub-gap {
+  margin-bottom: 14px;
+}
+
+.perfil-master-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-md);
+  background: #fffbeb;
+  border: 1.5px solid #fcd34d;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.perfil-master-banner[hidden] {
+  display: none !important;
+}
+
+.perfil-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.perfil-hero-avatar {
+  width: 72px;
+  height: 72px;
+  font-size: 34px;
+}
+
+.perfil-relation-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.perfil-bio-paragraph {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+}
+
+.perfil-about-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.perfil-about-form[hidden] {
+  display: none !important;
+}
+
+.perfil-about-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.perfil-privacy-hint {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: #f8fafc;
+  border: 1px solid var(--border-hairline);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.perfil-note-form {
+  margin-bottom: 16px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1.5px solid #bfdbfe;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.perfil-note-form[hidden] {
+  display: none !important;
+}
+
+.perfil-note-form__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.perfil-note-form__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  color: #3730a3;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.perfil-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.perfil-note-card {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-hairline);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.perfil-note-card.is-private {
+  border-color: #fde68a;
+  background: #fffdf5;
+}
+
+.perfil-note-card.is-public {
+  border-color: #bbf7d0;
+  background: #ffffff;
+}
+
+.perfil-note-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.perfil-note-card__author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.perfil-note-card__author-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.perfil-note-card__author-link {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--brand-blue);
+  text-decoration: none;
+}
+
+.perfil-note-card__author-link:hover {
+  text-decoration: underline;
+}
+
+.perfil-note-card__time {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.perfil-note-vis-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.perfil-note-vis-pill.is-private {
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+.perfil-note-vis-pill.is-public {
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  color: #166534;
+}
+
+.perfil-note-reply-quote {
+  padding: 8px 10px;
+  border-left: 3px solid var(--brand-blue);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: #f1f5f9;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.perfil-note-card__text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.perfil-note-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.perfil-note-actions .btn--is-current {
+  border-color: var(--brand-blue);
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.perfil-reply-form {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.perfil-reply-form__hint {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e40af;
+}
+
+.perfil-reply-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-profile-notes-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.admin-profile-notes-toolbar .field-group {
+  flex: 1 1 220px;
+  margin-bottom: 0;
+}
+
+.perfil-note-card__route-meta {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+
 

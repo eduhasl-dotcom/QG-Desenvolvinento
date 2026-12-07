@@ -1,5 +1,5 @@
 /**
- * QG do Papai — Camada de Serviço do Hub Central (Build dev 3.6.5)
+ * QG do Papai — Camada de Serviço do Hub Central (Build dev 4.0.1)
  *
  * Sincronização em tempo real com Firebase Firestore (projeto qgdopapai-com-br)
  * via window.QGFirestoreBridge, com cache imediato e fallback offline em localStorage.
@@ -16,6 +16,7 @@
     HUB_FRIENDSHIPS: 'qgdopapai_v2_hub_amizades',
     HUB_NOTIFICATIONS: 'qgdopapai_v2_hub_notificacoes',
     HUB_TEMP_MATCHES: 'qgdopapai_v2_hub_partidas_temp',
+    HUB_PROFILE_NOTES: 'qgdopapai_v2_hub_perfil_recados',
     DEFAULT_GALLERY: 'qgdopapai_v2_galeria_padrao',
     ALERTS: 'qgdopapai_v2_alertas',
     PRESENCE: 'qgdopapai_v2_presenca',
@@ -30,7 +31,7 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const LATEST_DEV_SUBVERSION = '3.6.5';
+  const LATEST_DEV_SUBVERSION = '4.0.1';
   const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
@@ -45,6 +46,7 @@
     HUB_FRIENDSHIPS: 'hub_amizades',
     HUB_NOTIFICATIONS: 'hub_notificacoes',
     HUB_TEMP_MATCHES: 'hub_partidas_temp',
+    HUB_PROFILE_NOTES: 'hub_perfil_recados',
     RANKS: 'patentes',
     DEFAULT_GALLERY: 'galeria_padrao',
     ALERTS: 'alertas_qg',
@@ -888,6 +890,36 @@
     });
   }
 
+  function normalizeProfileNote(raw, existingOptional) {
+    const base = existingOptional && typeof existingOptional === 'object' ? existingOptional : {};
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const merged = Object.assign({}, base, src);
+    const criadoEmMs =
+      Number(merged.criadoEmMs) ||
+      Number(merged.createdAtMs) ||
+      (merged.createdAt ? Date.parse(merged.createdAt) || Date.now() : Date.now());
+    const vis = merged.visibilidade === 'publico' ? 'publico' : 'privado';
+
+    return Object.assign({}, merged, {
+      id: String(merged.id || generateId('rec')),
+      perfilDestinoId: String(merged.perfilDestinoId || ''),
+      autorId: String(merged.autorId || ''),
+      autorNome: String(merged.autorNome || 'Integrante').trim(),
+      autorAvatar: String(merged.autorAvatar || '👤'),
+      autorAvatarUrl: String(merged.autorAvatarUrl || ''),
+      texto: String(merged.texto || '').trim(),
+      visibilidade: vis,
+      criadoEmMs: criadoEmMs,
+      createdAt: String(merged.createdAt || new Date(criadoEmMs).toISOString()),
+      updatedAt: String(merged.updatedAt || merged.createdAt || new Date(criadoEmMs).toISOString()),
+      respostaParaRecadoId: merged.respostaParaRecadoId ? String(merged.respostaParaRecadoId) : '',
+      respostaParaAutorId: merged.respostaParaAutorId ? String(merged.respostaParaAutorId) : '',
+      respostaParaTextoResumo: merged.respostaParaTextoResumo
+        ? String(merged.respostaParaTextoResumo)
+        : '',
+    });
+  }
+
   const DEFAULT_STICKERS = [
     // Camada Neutro (todos os perfis)
     { id: 'stk_estrela', kind: 'sticker', layer: 'neutro', label: 'Estrela Brawl', symbol: '⭐', bgColor: '#fef3c7', accentColor: '#d97706', anim: 'pulse', imageUrl: '' },
@@ -1591,6 +1623,96 @@
       note: '',
     },
 
+    // --- dev 4.0 — Evolução de Design, Layout e UI/UX (Estrutura por Área/Página) ---
+    {
+      id: 'dev4_0_1_perfil_padronizado',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_perfil_usuario',
+      subversion: '4.0.1',
+      title: '[dev 4.0.1] Página padronizada perfil.html (?u=<id>) integrada ao Lobby, amigos, chats e convites',
+      description: 'Carrega dinamicamente próprio perfil ou de outro membro (cabeçalho, status, Sobre Mim, Jogos Favoritos editáveis pelo dono e pedido de amizade/status para visitantes).',
+      status: 'ok',
+      note: '',
+    },
+    {
+      id: 'dev4_0_1_perfil_mural_privacidade',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_perfil_usuario',
+      subversion: '4.0.1',
+      title: '[dev 4.0.1] Mural de recados (hub_perfil_recados) com padrão privado e visibilidade estrita',
+      description: 'Qualquer usuário logado envia recado (nascendo privado); visitante terceiro vê apenas públicos; autor vê públicos + seus próprios privados (selo Privado); dono vê todos.',
+      status: 'ok',
+      note: '',
+    },
+    {
+      id: 'dev4_0_1_perfil_botoes_resposta',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_perfil_usuario',
+      subversion: '4.0.1',
+      title: '[dev 4.0.1] 4 botões do dono (Tornar público, Manter privado, Excluir, Responder) + Sininho + Master',
+      description: 'Resposta publicada como novo recado privado direto no perfil do remetente original com os mesmos 4 botões, notificação discreta no Sininho e moderação total em papai.html.',
+      status: 'ok',
+      note: '',
+    },
+    {
+      id: 'dev4_0_lobby_principal_placeholder',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_lobby_principal',
+      subversion: '4.0',
+      title: 'Aguardando implementação / atualização futura',
+      description: 'Frente reservada para evolução de layout, cartões de acesso e navegação do Lobby Principal.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev4_0_admin_papai_placeholder',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_admin_papai',
+      subversion: '4.0',
+      title: 'Aguardando implementação / atualização futura',
+      description: 'Frente reservada para ajustes de layout e UI/UX da Página de Administração (papai.html).',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev4_0_salas_chat_placeholder',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_salas_chat',
+      subversion: '4.0',
+      title: 'Aguardando implementação / atualização futura',
+      description: 'Frente reservada para evolução visual e usabilidade da Página de Salas de Chat.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev4_0_jogos_partidas_placeholder',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_jogos_partidas',
+      subversion: '4.0',
+      title: 'Aguardando implementação / atualização futura',
+      description: 'Frente reservada para evolução visual e layout da Página de Jogos e Partidas Temporárias.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev4_0_uiux_mobile_placeholder',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_uiux_mobile',
+      subversion: '4.0',
+      title: 'Aguardando implementação / atualização futura',
+      description: 'Frente reservada para ajustes gerais de UI/UX, espaçamentos, tipografia e responsividade Mobile-First.',
+      status: 'pending',
+      note: '',
+    },
+
     // --- dev 3.6.5 — Etapa 3: Configuração de Partida, Convites a Amigos & Página Temporária ---
     {
       id: 'dev3_6_5_etapa3_config_amigos',
@@ -1990,6 +2112,7 @@
     if (collectionName === FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS) return STORAGE_KEYS.HUB_FRIENDSHIPS;
     if (collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS) return STORAGE_KEYS.HUB_NOTIFICATIONS;
     if (collectionName === FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES) return STORAGE_KEYS.HUB_TEMP_MATCHES;
+    if (collectionName === FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES) return STORAGE_KEYS.HUB_PROFILE_NOTES;
     if (collectionName === FIRESTORE_COLLECTIONS.RANKS) return STORAGE_KEYS.RANKS;
     if (collectionName === FIRESTORE_COLLECTIONS.DEFAULT_GALLERY) return STORAGE_KEYS.DEFAULT_GALLERY;
     if (collectionName === FIRESTORE_COLLECTIONS.ALERTS) return STORAGE_KEYS.ALERTS;
@@ -2090,6 +2213,9 @@
     }
     if (!global.localStorage.getItem(STORAGE_KEYS.HUB_TEMP_MATCHES)) {
       safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, []);
+    }
+    if (!global.localStorage.getItem(STORAGE_KEYS.HUB_PROFILE_NOTES)) {
+      safeWrite(STORAGE_KEYS.HUB_PROFILE_NOTES, []);
     }
     if (!global.localStorage.getItem(STORAGE_KEYS.DEFAULT_GALLERY)) {
       safeWrite(STORAGE_KEYS.DEFAULT_GALLERY, DEFAULT_GALLERY);
@@ -2414,6 +2540,8 @@
             safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, remoteList);
           } else if (collectionName === FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES) {
             safeWrite(STORAGE_KEYS.HUB_TEMP_MATCHES, remoteList.map(normalizeTempMatch));
+          } else if (collectionName === FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES) {
+            safeWrite(STORAGE_KEYS.HUB_PROFILE_NOTES, remoteList.map(normalizeProfileNote));
           } else if (collectionName === FIRESTORE_COLLECTIONS.RANKS && remoteList.length > 0) {
             safeWrite(STORAGE_KEYS.RANKS, mergeRanksWithDefaults(remoteList));
           } else if (collectionName === FIRESTORE_COLLECTIONS.VALIDATION_LOGS && remoteList.length > 0) {
@@ -2776,6 +2904,23 @@
         console.warn('[QGDataService] Snapshot hub_partidas_temp:', err);
       }
     );
+
+    db.collection(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES).onSnapshot(
+      function (snap) {
+        const remoteList = [];
+        snap.forEach(function (d) {
+          remoteList.push(normalizeProfileNote(Object.assign({ id: d.id }, d.data())));
+        });
+        remoteList.sort(function (a, b) {
+          return (Number(b && b.criadoEmMs) || 0) - (Number(a && a.criadoEmMs) || 0);
+        });
+        safeWrite(STORAGE_KEYS.HUB_PROFILE_NOTES, remoteList);
+        notify(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES, remoteList);
+      },
+      function (err) {
+        console.warn('[QGDataService] Snapshot hub_perfil_recados:', err);
+      }
+    );
   }
 
   ensureSeedData();
@@ -2805,6 +2950,11 @@
         notify(
           FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES,
           safeRead(STORAGE_KEYS.HUB_TEMP_MATCHES, []).map(normalizeTempMatch)
+        );
+      } else if (event.key === STORAGE_KEYS.HUB_PROFILE_NOTES) {
+        notify(
+          FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES,
+          safeRead(STORAGE_KEYS.HUB_PROFILE_NOTES, []).map(normalizeProfileNote)
         );
       } else if (event.key === STORAGE_KEYS.DEFAULT_GALLERY) {
         notify(FIRESTORE_COLLECTIONS.DEFAULT_GALLERY, safeRead(STORAGE_KEYS.DEFAULT_GALLERY, DEFAULT_GALLERY));
@@ -2922,6 +3072,7 @@
         collectionName === FIRESTORE_COLLECTIONS.HUB_FRIENDSHIPS ||
         collectionName === FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS ||
         collectionName === FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES ||
+        collectionName === FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES ||
         collectionName === FIRESTORE_COLLECTIONS.RANKS ||
         collectionName === FIRESTORE_COLLECTIONS.DEFAULT_GALLERY ||
         collectionName === FIRESTORE_COLLECTIONS.ALERTS ||
@@ -2949,6 +3100,11 @@
       if (collectionName === FIRESTORE_COLLECTIONS.HUB_TEMP_MATCHES) {
         return (safeRead(key, []) || []).map(normalizeTempMatch).sort(function (a, b) {
           return (Number(b && b.createdAtMs) || 0) - (Number(a && a.createdAtMs) || 0);
+        });
+      }
+      if (collectionName === FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES) {
+        return (safeRead(key, []) || []).map(normalizeProfileNote).sort(function (a, b) {
+          return (Number(b && b.criadoEmMs) || 0) - (Number(a && a.criadoEmMs) || 0);
         });
       }
       if (collectionName === FIRESTORE_COLLECTIONS.RANKS) {
@@ -3956,6 +4112,238 @@
         });
       }
       return changed.length;
+    },
+
+    // =========================================================================
+    // Mural de Recados do Perfil (dev 4.0.1 — Privacidade Estrita & Resposta Cruzada)
+    // =========================================================================
+
+    async getProfileNotes() {
+      return this.getItems(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES);
+    },
+
+    subscribeToProfileNotes(callback) {
+      return this.subscribe(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES, callback);
+    },
+
+    filterVisibleProfileNotes(allNotes, targetProfileId, viewerUser, isMasterOverride) {
+      const list = Array.isArray(allNotes) ? allNotes : [];
+      const targetId = String(targetProfileId || '').trim();
+      const viewerId = viewerUser && viewerUser.id ? String(viewerUser.id) : '';
+      const isMaster = Boolean(
+        isMasterOverride ||
+          (viewerUser &&
+            (viewerUser.rank === 'General' ||
+              viewerUser.profileKind === 'papai' ||
+              viewerUser.tipoUsuario === 'master' ||
+              (viewerUser.permissions && viewerUser.permissions.adminMaster) ||
+              (viewerUser.permissoes && viewerUser.permissoes.acessoTotalMaster)))
+      );
+
+      return list
+        .filter(function (note) {
+          if (!note) return false;
+          if (targetId && note.perfilDestinoId !== targetId) return false;
+          if (isMaster) return true;
+          if (viewerId && note.perfilDestinoId === viewerId) return true;
+          if (note.visibilidade === 'publico') return true;
+          if (viewerId && note.autorId === viewerId) return true;
+          return false;
+        })
+        .sort(function (a, b) {
+          return (Number(b && b.criadoEmMs) || 0) - (Number(a && a.criadoEmMs) || 0);
+        });
+    },
+
+    async createProfileNote(payload) {
+      const data = payload || {};
+      const targetId = String(data.perfilDestinoId || '').trim();
+      const autorUser = data.autorUser || null;
+      const texto = String(data.texto || '').trim().slice(0, 500);
+      if (!targetId) throw new Error('Perfil de destino inválido para o recado.');
+      if (!autorUser || !autorUser.id) throw new Error('Faça login para enviar um recado.');
+      if (!texto) throw new Error('Escreva um recado antes de enviar.');
+
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const autorNome = autorUser.nome || autorUser.displayName || autorUser.username || 'Integrante';
+      const autorAvatar = autorUser.avatar || autorUser.avatarEmoji || '👤';
+      const autorAvatarUrl = autorUser.avatarUrl || '';
+      const isReply = Boolean(data.respostaParaRecadoId);
+
+      const noteDoc = normalizeProfileNote({
+        id: generateId('rec'),
+        perfilDestinoId: targetId,
+        autorId: autorUser.id,
+        autorNome: autorNome,
+        autorAvatar: autorAvatar,
+        autorAvatarUrl: autorAvatarUrl,
+        texto: texto,
+        visibilidade: 'privado',
+        criadoEmMs: nowMs,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        respostaParaRecadoId: data.respostaParaRecadoId || '',
+        respostaParaAutorId: data.respostaParaAutorId || '',
+        respostaParaTextoResumo: data.respostaParaTextoResumo || '',
+      });
+
+      const currentNotes = await this.getProfileNotes();
+      const nextNotes = [noteDoc].concat(currentNotes.filter(function (n) { return n.id !== noteDoc.id; }));
+      safeWrite(STORAGE_KEYS.HUB_PROFILE_NOTES, nextNotes);
+      notify(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES, nextNotes);
+
+      let notifDoc = null;
+      if (autorUser.id !== targetId) {
+        notifDoc = {
+          id: generateId('ntf'),
+          tipo: 'recado_perfil',
+          perfilDestinoId: targetId,
+          recadoId: noteDoc.id,
+          remetenteId: autorUser.id,
+          remetenteNome: autorNome,
+          remetenteAvatar: autorAvatar,
+          remetenteAvatarUrl: autorAvatarUrl,
+          destinatarioId: targetId,
+          destinatarioNome: String(data.perfilDestinoNome || ''),
+          titulo: isReply ? 'Resposta recebida no seu perfil' : 'Novo recado no seu perfil',
+          mensagem: isReply
+            ? autorNome + ' respondeu ao seu recado diretamente no seu perfil (privado).'
+            : autorNome + ' deixou um novo recado privado no seu perfil.',
+          status: 'info',
+          lida: false,
+          createdAtMs: nowMs,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        const notifications = safeRead(STORAGE_KEYS.HUB_NOTIFICATIONS, []);
+        notifications.push(notifDoc);
+        safeWrite(STORAGE_KEYS.HUB_NOTIFICATIONS, notifications);
+        notify(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, notifications);
+      }
+
+      try {
+        const ops = [
+          syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES, noteDoc.id, noteDoc),
+        ];
+        if (notifDoc) {
+          ops.push(syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_NOTIFICATIONS, notifDoc.id, notifDoc));
+        }
+        await Promise.all(ops);
+      } catch (err) {
+        console.warn('[QGDataService] Recado salvo localmente (Firestore pendente):', err);
+      }
+
+      return clone(noteDoc);
+    },
+
+    async setProfileNoteVisibility(noteId, visibility, actingUser) {
+      if (!noteId) throw new Error('Recado não encontrado.');
+      const nextVis = visibility === 'publico' ? 'publico' : 'privado';
+      const notes = await this.getProfileNotes();
+      const target = notes.find(function (n) { return n.id === noteId; });
+      if (!target) throw new Error('Recado não encontrado.');
+
+      const isMaster = Boolean(
+        actingUser &&
+          (actingUser.rank === 'General' ||
+            actingUser.profileKind === 'papai' ||
+            actingUser.tipoUsuario === 'master' ||
+            (actingUser.permissions && actingUser.permissions.adminMaster) ||
+            (actingUser.permissoes && actingUser.permissoes.acessoTotalMaster))
+      );
+      const isOwner = Boolean(actingUser && actingUser.id === target.perfilDestinoId);
+      if (!isMaster && !isOwner) {
+        throw new Error('Somente o dono do perfil ou o Papai (Master) pode alterar a privacidade deste recado.');
+      }
+
+      const updated = normalizeProfileNote(
+        Object.assign({}, target, {
+          visibilidade: nextVis,
+          updatedAt: new Date().toISOString(),
+        })
+      );
+      const nextNotes = notes.map(function (n) { return n.id === noteId ? updated : n; });
+      safeWrite(STORAGE_KEYS.HUB_PROFILE_NOTES, nextNotes);
+      notify(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES, nextNotes);
+
+      try {
+        await syncDocToFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES, updated.id, updated);
+      } catch (err) {
+        console.warn('[QGDataService] Alteração de privacidade salva localmente:', err);
+      }
+
+      return clone(updated);
+    },
+
+    async deleteProfileNote(noteId, actingUser) {
+      if (!noteId) throw new Error('Recado não encontrado.');
+      const notes = await this.getProfileNotes();
+      const target = notes.find(function (n) { return n.id === noteId; });
+      if (!target) return false;
+
+      const isMaster = Boolean(
+        actingUser &&
+          (actingUser.rank === 'General' ||
+            actingUser.profileKind === 'papai' ||
+            actingUser.tipoUsuario === 'master' ||
+            (actingUser.permissions && actingUser.permissions.adminMaster) ||
+            (actingUser.permissoes && actingUser.permissoes.acessoTotalMaster))
+      );
+      const isOwner = Boolean(actingUser && actingUser.id === target.perfilDestinoId);
+      if (!isMaster && !isOwner) {
+        throw new Error('Somente o dono do perfil ou o Papai (Master) pode excluir este recado.');
+      }
+
+      const nextNotes = notes.filter(function (n) { return n.id !== noteId; });
+      safeWrite(STORAGE_KEYS.HUB_PROFILE_NOTES, nextNotes);
+      notify(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES, nextNotes);
+
+      try {
+        await deleteDocFromFirestoreStrict(FIRESTORE_COLLECTIONS.HUB_PROFILE_NOTES, noteId);
+      } catch (err) {
+        console.warn('[QGDataService] Exclusão de recado aplicada localmente:', err);
+      }
+
+      return true;
+    },
+
+    async replyToProfileNote(originalNoteId, actingUser, replyText) {
+      if (!originalNoteId) throw new Error('Recado original não encontrado.');
+      const notes = await this.getProfileNotes();
+      const original = notes.find(function (n) { return n.id === originalNoteId; });
+      if (!original) throw new Error('Recado original não encontrado.');
+
+      const isMaster = Boolean(
+        actingUser &&
+          (actingUser.rank === 'General' ||
+            actingUser.profileKind === 'papai' ||
+            actingUser.tipoUsuario === 'master' ||
+            (actingUser.permissions && actingUser.permissions.adminMaster) ||
+            (actingUser.permissoes && actingUser.permissoes.acessoTotalMaster))
+      );
+      const isOwner = Boolean(actingUser && actingUser.id === original.perfilDestinoId);
+      if (!isMaster && !isOwner) {
+        throw new Error('Somente o dono do perfil ou o Papai (Master) pode responder a este recado.');
+      }
+      if (!original.autorId) {
+        throw new Error('Autor do recado original não identificado.');
+      }
+
+      const cleanReply = String(replyText || '').trim();
+      if (!cleanReply) {
+        throw new Error('Escreva sua resposta antes de enviar.');
+      }
+
+      return this.createProfileNote({
+        perfilDestinoId: original.autorId,
+        perfilDestinoNome: original.autorNome || '',
+        autorUser: actingUser,
+        texto: cleanReply,
+        respostaParaRecadoId: original.id,
+        respostaParaAutorId: original.autorId,
+        respostaParaTextoResumo: String(original.texto || '').slice(0, 90),
+      });
     },
 
     async getRanks() {
@@ -6208,7 +6596,7 @@
     let latest = LATEST_DEV_SUBVERSION;
     if (Array.isArray(DEFAULT_VALIDATION_ITEMS)) {
       DEFAULT_VALIDATION_ITEMS.forEach(function (item) {
-        if (item && item.versionGroup === 'dev_3_0' && item.subversion) {
+        if (item && (item.versionGroup === 'dev_4_0' || item.versionGroup === 'dev_3_0') && item.subversion) {
           if (compareSubversionTuple(item.subversion, latest) > 0) {
             latest = String(item.subversion);
           }
