@@ -89,6 +89,21 @@
     }
   }
 
+  function renderHubAvatar(container, hubUser, service) {
+    if (!container) return;
+    const svc = service || global.QGFirebaseService;
+    if (hubUser && hubUser.avatarUrl && svc) {
+      renderAvatarContent(
+        container,
+        { displayName: hubUser.nome, avatarUrl: hubUser.avatarUrl, profileKind: hubUser.id },
+        svc
+      );
+      return;
+    }
+    container.innerHTML = '';
+    container.textContent = (hubUser && hubUser.avatar) || '👤';
+  }
+
   function formatPapaiStatusText(status) {
     if (status === 'ocupado') return '🟡 Ocupado no momento';
     if (status === 'ausente') return '⚪ Ausente no momento';
@@ -1930,20 +1945,6 @@
       const inPresence = (currentPresenceList || []).some(function (p) { return p && p.userId === hubUser.id; });
       if (inPresence) return true;
       return Boolean(hubUser.online && hubUser.ultimoAcessoMs && Date.now() - hubUser.ultimoAcessoMs <= 90000);
-    }
-
-    function renderHubAvatar(container, hubUser) {
-      if (!container) return;
-      if (hubUser && hubUser.avatarUrl) {
-        renderAvatarContent(
-          container,
-          { displayName: hubUser.nome, avatarUrl: hubUser.avatarUrl, profileKind: hubUser.id },
-          service
-        );
-        return;
-      }
-      container.innerHTML = '';
-      container.textContent = (hubUser && hubUser.avatar) || '👤';
     }
 
     function getConfirmedFriendHubUsers() {
@@ -8057,7 +8058,7 @@
 
             const av = document.createElement('div');
             av.className = 'user-avatar-badge';
-            renderHubAvatar(av, hu || { nome: name, avatar: '🎮' });
+            renderHubAvatar(av, hu || { nome: name, avatar: '🎮' }, service);
 
             const info = document.createElement('div');
             info.className = 'temp-match-player-card__info';
