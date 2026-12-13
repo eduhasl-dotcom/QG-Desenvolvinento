@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Validação dev 4.0.1 — QG do Papai</title>
+    <title>Validação dev 4.0.2 — QG do Papai</title>
     <meta
       name="description"
       content="Checklist modular em sanfonas independentes por área funcional, plano de ação por etapas, auditoria técnica do programador, ideias futuras e exportação completa em .MD/.TXT do QG do Papai."
@@ -15,10 +15,10 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev4.0.1" />
-    <script type="module" src="core/js/firebase-config.js?v=dev4.0.1"></script>
-    <script src="core/js/firebase-service.js?v=dev4.0.1" defer></script>
-    <script src="core/js/app.js?v=dev4.0.1" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev4.0.2" />
+    <script type="module" src="core/js/firebase-config.js?v=dev4.0.2"></script>
+    <script src="core/js/firebase-service.js?v=dev4.0.2" defer></script>
+    <script src="core/js/app.js?v=dev4.0.2" defer></script>
   </head>
   <body data-page="validation">
     <main class="page-shell">
@@ -30,7 +30,7 @@
           </svg>
           Voltar para Admin (Papai)
         </a>
-        <h1 class="inner-topbar__title">Validação · dev 4.0.1</h1>
+        <h1 class="inner-topbar__title">Validação · dev 4.0.2</h1>
         <img
           src="assets/imagens/logo-vertical.png"
           alt="QG do Papai"
@@ -134,7 +134,7 @@
             <div>
               <h2 class="qa-version-header__title">Auditoria do Programador (AI Studio)</h2>
               <p class="qa-version-header__sub">
-                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 07/12/2026 (dev 4.0.1)
+                Diagnóstico técnico real dos arquivos e módulos · Atualizado em 08/12/2026 (dev 4.0.2)
               </p>
             </div>
             <div class="qa-version-header__right">
@@ -166,9 +166,19 @@
               <!-- 1. Implementado e funcionando -->
               <section class="qa-audit-card qa-audit-card--ok" aria-labelledby="audit-ok-title">
                 <h3 id="audit-ok-title" class="qa-audit-card__title">
-                  1. O que já está implementado e funcionando no código (dev 4.0.1)
+                  1. O que está implementado no código para validação manual (dev 4.0.2)
                 </h3>
                 <ul class="qa-audit-list">
+                  <li>
+                    <strong>Correção da Página de Perfil e Regra de Status (dev 4.0.2):</strong>
+                    inicialização síncrona imediata em <code>perfil.html</code> usando snapshot local
+                    (<code>hub_usuarios</code>, <code>usuarios</code> e fallback padrão Papai/Miguel/Sophia)
+                    com atualização ao vivo do Firestore, suporte a <code>?u=</code>, <code>?id=</code> e
+                    <code>?uid=</code>, botão <strong>Voltar</strong> destravado e assinaturas corrigidas em
+                    <code>createProfileNote</code>, <code>filterVisibleProfileNotes</code> e
+                    <code>replyToProfileNote</code>; itens da linha <code>dev 4.0</code> iniciam sempre
+                    desmarcados para validação manual.
+                  </li>
                   <li>
                     <strong>Página de Perfil Padronizada e Mural de Recados (dev 4.0.1):</strong>
                     criação da página única <code>perfil.html</code> (<code>?u=&lt;id&gt;</code>) integrada aos
@@ -483,7 +493,7 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <span class="version-link version-link--static">dev 4.0.1</span>
+        <span class="version-link version-link--static">dev 4.0.2</span>
       </footer>
     </main>
 

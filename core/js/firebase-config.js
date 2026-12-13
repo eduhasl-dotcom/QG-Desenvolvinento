@@ -492,7 +492,7 @@ const firestoreBridge = dbInstance
 
 if (typeof window !== "undefined") {
   window.QGFirebaseConfig = {
-    version: "dev 4.0.1",
+    version: "dev 4.0.2",
     credentials: firebaseConfig,
     chatCollections: CHAT_COLLECTIONS,
     hubCollections: HUB_COLLECTIONS,

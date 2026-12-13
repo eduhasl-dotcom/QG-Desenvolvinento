@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "sistema_id": "qgdopapai",
+  "instrucao_ia": "Leia este arquivo antes de qualquer alteração no sistema. Respeite os itens marcados como bloqueados.",
+  "categorias": [
+    {
+      "id": "paginas_telas",
+      "nome": "Páginas/Telas",
+      "descricao": "Páginas HTML ou fluxos de tela protegidos contra alteração acidental.",
+      "itens": []
+    },
+    {
+      "id": "css_layout",
+      "nome": "CSS/Layout",
+      "descricao": "Arquivos de estilo, tokens visuais ou componentes de layout protegidos.",
+      "itens": []
+    },
+    {
+      "id": "modulos_sistemas",
+      "nome": "Módulos/Sistemas",
+      "descricao": "Módulos isolados, scripts centrais e integrações críticas.",
+      "itens": []
+    },
+    {
+      "id": "banco_dados",
+      "nome": "Banco de Dados",
+      "descricao": "Coleções do Firestore, regras de segurança e estruturas persistentes.",
+      "itens": []
+    }
+  ],
+  "updatedAt": ""
+}

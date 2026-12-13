@@ -1,0 +1,84 @@
+{
+  "sistema_id": "qgdopapai",
+  "nome_sistema": "QG do Papai",
+  "versao_atual": "dev 4.0.2",
+  "is_hub_central": false,
+  "hub_central_id": "dugeeksp",
+  "hub_central_nome": "DuGeekSP",
+  "admin_emails": [
+    "dev.dugik@gmail.com",
+    "dugiksp@gmail.com"
+  ],
+  "master_local_id": "papai",
+  "firestore": {
+    "collection_versionamento": "dev_ux_versionamento",
+    "collection_regras": "dev_ux_regras_bloqueio",
+    "collection_notas": "dev_ux_informacoes"
+  },
+  "paginas_dev_ux": [
+    {
+      "titulo": "Validação Dev",
+      "arquivo": "./validacao_dev.html",
+      "descricao": "Checklist técnico limpo e escalável de desenvolvimento por sistema"
+    },
+    {
+      "titulo": "Validação UX",
+      "arquivo": "./validacao_ux.html",
+      "descricao": "Checklist visual, mobile-first e fluxos de interface por sistema"
+    },
+    {
+      "titulo": "Mapa do Site",
+      "arquivo": "./mapa_site.html",
+      "descricao": "Alternador entre telas principais do sistema e ferramentas dev_ux"
+    }
+  ],
+  "paginas_principais": [
+    {
+      "titulo": "Entrada (Home)",
+      "arquivo": "../index.html",
+      "descricao": "Porta de entrada, login e acesso visitante"
+    },
+    {
+      "titulo": "Lobby do Perfil",
+      "arquivo": "../lobby.html",
+      "descricao": "Lobby do usuário, sininho, amigos, salas de chat e jogos"
+    },
+    {
+      "titulo": "Admin do Papai",
+      "arquivo": "../papai.html",
+      "descricao": "Painel administrativo Master local (papai)"
+    },
+    {
+      "titulo": "Perfil Padronizado",
+      "arquivo": "../perfil.html",
+      "descricao": "Perfil dinâmico (?u= / ?id=) e Mural de Recados"
+    },
+    {
+      "titulo": "Espaço do Integrante",
+      "arquivo": "../usuario.html",
+      "descricao": "Página dinâmica do integrante no Hub"
+    },
+    {
+      "titulo": "Partida Temporária",
+      "arquivo": "../partida-temporaria.html",
+      "descricao": "Sala temporária de partida em construção"
+    },
+    {
+      "titulo": "Chat Isolado",
+      "arquivo": "../chat.html",
+      "descricao": "Atalho para o módulo isolado de salas de chat"
+    },
+    {
+      "titulo": "Validação Clássica",
+      "arquivo": "../validacao.html",
+      "descricao": "Histórico completo legado de validação"
+    }
+  ],
+  "sistemas_registrados": [
+    {
+      "sistema_id": "qgdopapai",
+      "nome": "QG do Papai",
+      "url_base": "../index.html"
+    }
+  ]
+}

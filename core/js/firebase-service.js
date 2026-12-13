@@ -31,7 +31,7 @@
     CUSTOM_COLLECTION_PREFIX: 'qgdopapai_v2_col_',
   };
 
-  const LATEST_DEV_SUBVERSION = '4.0.1';
+  const LATEST_DEV_SUBVERSION = '4.0.2';
   const BUILD_VERSION = 'dev ' + LATEST_DEV_SUBVERSION;
   const SESSION_UID_KEY = 'qgdopapai_v2_session_uid';
   const PRESENCE_TTL_MS = 60000;
@@ -1625,6 +1625,28 @@
 
     // --- dev 4.0 — Evolução de Design, Layout e UI/UX (Estrutura por Área/Página) ---
     {
+      id: 'dev4_0_2_perfil_carregamento_botoes',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_perfil_usuario',
+      subversion: '4.0.2',
+      title: '[dev 4.0.2] Carregamento imediato da perfil.html (?u= / ?id= / sessão) e botão Voltar + ações funcionando',
+      description: 'Abre perfil.html instantaneamente com dados locais/Firestore (Papai, Miguel, Sophia e membros), exibe cabeçalho, Sobre Mim, Jogos Favoritos, amizade e Mural de Recados mesmo sem campos opcionais.',
+      status: 'pending',
+      note: '',
+    },
+    {
+      id: 'dev4_0_2_perfil_mural_assinaturas',
+      moduleGroup: 'modulo_6',
+      versionGroup: 'dev_4_0',
+      subGroup: 'dev4_0_perfil_usuario',
+      subversion: '4.0.2',
+      title: '[dev 4.0.2] Envio de recado privado, visibilidade do autor e resposta cruzada (perfil.html e papai.html)',
+      description: 'Corrige envio de recado privado no mural, exibição dos próprios recados privados para o autor e ação Responder enviando recado privado direto ao perfil do remetente.',
+      status: 'pending',
+      note: '',
+    },
+    {
       id: 'dev4_0_1_perfil_padronizado',
       moduleGroup: 'modulo_6',
       versionGroup: 'dev_4_0',
@@ -1632,7 +1654,7 @@
       subversion: '4.0.1',
       title: '[dev 4.0.1] Página padronizada perfil.html (?u=<id>) integrada ao Lobby, amigos, chats e convites',
       description: 'Carrega dinamicamente próprio perfil ou de outro membro (cabeçalho, status, Sobre Mim, Jogos Favoritos editáveis pelo dono e pedido de amizade/status para visitantes).',
-      status: 'ok',
+      status: 'pending',
       note: '',
     },
     {
@@ -1643,7 +1665,7 @@
       subversion: '4.0.1',
       title: '[dev 4.0.1] Mural de recados (hub_perfil_recados) com padrão privado e visibilidade estrita',
       description: 'Qualquer usuário logado envia recado (nascendo privado); visitante terceiro vê apenas públicos; autor vê públicos + seus próprios privados (selo Privado); dono vê todos.',
-      status: 'ok',
+      status: 'pending',
       note: '',
     },
     {
@@ -1654,7 +1676,7 @@
       subversion: '4.0.1',
       title: '[dev 4.0.1] 4 botões do dono (Tornar público, Manter privado, Excluir, Responder) + Sininho + Master',
       description: 'Resposta publicada como novo recado privado direto no perfil do remetente original com os mesmos 4 botões, notificação discreta no Sininho e moderação total em papai.html.',
-      status: 'ok',
+      status: 'pending',
       note: '',
     },
     {
@@ -2585,6 +2607,19 @@
     return DEFAULT_VALIDATION_ITEMS.map(function (def) {
       const existing = byId.get(def.id);
       if (!existing) return clone(def);
+      if (
+        def.versionGroup === 'dev_4_0' &&
+        def.status === 'pending' &&
+        existing.status &&
+        existing.status !== 'pending' &&
+        existing.manualValidationByUser !== true
+      ) {
+        return Object.assign({}, def, {
+          status: 'pending',
+          note: typeof existing.note === 'string' ? existing.note : def.note,
+          updatedAt: existing.updatedAt,
+        });
+      }
       const useDefaultDone =
         def.status === 'ok' &&
         (!existing.status || existing.status === 'pending') &&
@@ -2593,6 +2628,7 @@
         status: useDefaultDone ? def.status : existing.status || def.status,
         note: typeof existing.note === 'string' ? existing.note : def.note,
         updatedAt: existing.updatedAt,
+        manualValidationByUser: Boolean(existing.manualValidationByUser),
       });
     });
   }
@@ -3585,6 +3621,24 @@
       return this.subscribe(FIRESTORE_COLLECTIONS.USERS, callback);
     },
 
+    getLocalUsersSnapshot() {
+      ensureSeedData();
+      return mergeUsersWithSystemDefaults(safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS));
+    },
+
+    getLocalHubUsersSnapshot() {
+      ensureSeedData();
+      const legacyUsers = mergeUsersWithSystemDefaults(safeRead(STORAGE_KEYS.USERS, DEFAULT_USERS));
+      return mergeHubUsersWithDefaults(safeRead(STORAGE_KEYS.HUB_USERS, []), legacyUsers);
+    },
+
+    getLocalProfileNotesSnapshot() {
+      ensureSeedData();
+      return (safeRead(STORAGE_KEYS.HUB_PROFILE_NOTES, []) || []).map(normalizeProfileNote).sort(function (a, b) {
+        return (Number(b && b.criadoEmMs) || 0) - (Number(a && a.criadoEmMs) || 0);
+      });
+    },
+
     // =========================================================================
     // Hub Central: Base de Perfis (hub_usuarios), Amizades & Notificações (Etapa 1)
     // =========================================================================
@@ -4129,10 +4183,16 @@
     filterVisibleProfileNotes(allNotes, targetProfileId, viewerUser, isMasterOverride) {
       const list = Array.isArray(allNotes) ? allNotes : [];
       const targetId = String(targetProfileId || '').trim();
-      const viewerId = viewerUser && viewerUser.id ? String(viewerUser.id) : '';
+      const viewerId =
+        typeof viewerUser === 'string'
+          ? String(viewerUser).trim()
+          : viewerUser && viewerUser.id
+          ? String(viewerUser.id)
+          : '';
       const isMaster = Boolean(
         isMasterOverride ||
           (viewerUser &&
+            typeof viewerUser === 'object' &&
             (viewerUser.rank === 'General' ||
               viewerUser.profileKind === 'papai' ||
               viewerUser.tipoUsuario === 'master' ||
@@ -4308,7 +4368,31 @@
       return true;
     },
 
-    async replyToProfileNote(originalNoteId, actingUser, replyText) {
+    async replyToProfileNote(originalNoteOrId, actingUserOrReplyText, replyTextOrActingUser) {
+      let originalNoteId = '';
+      let actingUser = null;
+      let replyText = '';
+
+      if (originalNoteOrId && typeof originalNoteOrId === 'object') {
+        originalNoteId = String(originalNoteOrId.id || '').trim();
+        if (typeof actingUserOrReplyText === 'string') {
+          replyText = actingUserOrReplyText;
+          actingUser = replyTextOrActingUser || null;
+        } else {
+          actingUser = actingUserOrReplyText || null;
+          replyText = String(replyTextOrActingUser || '');
+        }
+      } else {
+        originalNoteId = String(originalNoteOrId || '').trim();
+        if (typeof actingUserOrReplyText === 'string') {
+          replyText = actingUserOrReplyText;
+          actingUser = replyTextOrActingUser || null;
+        } else {
+          actingUser = actingUserOrReplyText || null;
+          replyText = String(replyTextOrActingUser || '');
+        }
+      }
+
       if (!originalNoteId) throw new Error('Recado original não encontrado.');
       const notes = await this.getProfileNotes();
       const original = notes.find(function (n) { return n.id === originalNoteId; });
@@ -6469,6 +6553,7 @@
         status: status,
         note: typeof note === 'string' ? note : items[idx].note,
         updatedAt: new Date().toISOString(),
+        manualValidationByUser: true,
       });
       safeWrite(STORAGE_KEYS.VALIDATION, items);
       notify(FIRESTORE_COLLECTIONS.VALIDATION_LOGS, items);

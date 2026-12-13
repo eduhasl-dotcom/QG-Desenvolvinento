@@ -7508,7 +7508,7 @@
             if (!txt) return;
             submitResp.disabled = true;
             try {
-              await service.replyToProfileNote(note, txt, papaiUser);
+              await service.replyToProfileNote(note.id, papaiUser, txt);
               adminOpenReplyIds.delete(note.id);
               showToast('Resposta enviada para o mural de ' + (note.autorNome || 'usuário') + '!', 'success');
             } catch (err) {
@@ -8820,8 +8820,8 @@
             {
               key: 'dev4_0_perfil_usuario',
               title: 'Página de Perfil do Usuário (Padronizada e Mural de Recados)',
-              subtitle: 'Concluído na dev 4.0.1 — Página padronizada perfil.html e Mural de Recados',
-              note: 'Entrega dev 4.0.1: página única perfil.html (?u=<id>) integrada ao Hub, Mural de Recados privado por padrão com visibilidade estrita, 4 botões do dono (Tornar público, Manter privado, Excluir, Responder com envio privado para o perfil do autor), notificação discreta no Sininho e supervisão total no papai.html.',
+              subtitle: 'dev 4.0.1 + correção dev 4.0.2 — Aguardando validação manual',
+              note: 'Entregas dev 4.0.1 + dev 4.0.2: página única perfil.html (?u= / ?id=) com carregamento instantâneo local/Firestore, botão Voltar e ações destravados, Mural de Recados privado por padrão com visibilidade estrita, 4 botões do dono e moderação total no papai.html.',
             },
             {
               key: 'dev4_0_lobby_principal',
@@ -9630,19 +9630,23 @@
   }
 
   // =========================================================================
-  // 7. Página de Perfil Padronizada & Mural de Recados (dev 4.0.1 — perfil.html)
+  // 7. Página de Perfil Padronizada & Mural de Recados (dev 4.0.2 — perfil.html)
   // =========================================================================
   function initStandardProfilePage(service) {
     const params = new URLSearchParams(global.location.search);
-    const requestedId = String(params.get('u') || params.get('uid') || '').trim();
+    const requestedId = String(
+      params.get('u') || params.get('id') || params.get('uid') || ''
+    ).trim();
     const fromParam = String(params.get('from') || '').trim();
 
     const backBtn = document.getElementById('btn-perfil-back');
+    const backLabelEl = document.getElementById('btn-perfil-back-label');
     const pageTitleEl = document.getElementById('perfil-page-title');
     const noSessionEl = document.getElementById('perfil-no-session');
     const notFoundEl = document.getElementById('perfil-not-found-card');
     const mainContentEl = document.getElementById('perfil-main-content');
     const masterBannerEl = document.getElementById('perfil-master-banner');
+    const guestLoginHintEl = document.getElementById('perfil-guest-login-hint');
 
     const avatarFrameEl = document.getElementById('perfil-avatar-frame');
     const displayNameEl = document.getElementById('perfil-display-name');
@@ -9667,35 +9671,95 @@
     const noteInput = document.getElementById('perfil-note-input');
     const notesListEl = document.getElementById('perfil-notes-list');
 
-    if (backBtn) {
-      if (fromParam === 'papai') {
-        backBtn.href = 'papai.html';
-        backBtn.lastChild.textContent = ' Admin';
-      } else {
-        backBtn.href = 'lobby.html';
-        backBtn.lastChild.textContent = ' Lobby';
+    function getBackFallbackHref() {
+      if (fromParam === 'papai') return 'papai.html';
+      if (service.getSessionUserId()) return 'lobby.html';
+      return 'index.html';
+    }
+
+    function syncBackButtonLabelAndHref() {
+      if (!backBtn) return;
+      const fallbackHref = getBackFallbackHref();
+      backBtn.setAttribute('href', fallbackHref);
+      const labelText = fromParam === 'papai' ? 'Admin' : service.getSessionUserId() ? 'Lobby' : 'Início';
+      if (backLabelEl) {
+        backLabelEl.textContent = labelText;
+      } else if (backBtn.lastChild && backBtn.lastChild.nodeType === 3) {
+        backBtn.lastChild.textContent = ' ' + labelText;
       }
     }
 
-    let currentUsers = [];
-    let currentHubUsers = [];
+    if (backBtn) {
+      syncBackButtonLabelAndHref();
+      backBtn.addEventListener('click', function (event) {
+        const fallbackHref = getBackFallbackHref();
+        const ref = document.referrer || '';
+        const sameOrigin = ref && ref.indexOf(global.location.origin) === 0;
+        const fromInternalApp =
+          sameOrigin &&
+          /\/(lobby|papai|usuario|partida-temporaria|chat|miguel|sophia)\.html/i.test(ref);
+        if (fromParam !== 'papai' && fromInternalApp && global.history.length > 1) {
+          event.preventDefault();
+          global.history.back();
+          return;
+        }
+        backBtn.setAttribute('href', fallbackHref);
+      });
+    }
+
+    let currentUsers =
+      typeof service.getLocalUsersSnapshot === 'function' ? service.getLocalUsersSnapshot() : [];
+    let currentHubUsers =
+      typeof service.getLocalHubUsersSnapshot === 'function' ? service.getLocalHubUsersSnapshot() : [];
     let currentFriendships = [];
     let currentPresence = [];
-    let currentProfileNotes = [];
-    let usersLoaded = false;
-    let hubUsersLoaded = false;
+    let currentProfileNotes =
+      typeof service.getLocalProfileNotesSnapshot === 'function'
+        ? service.getLocalProfileNotesSnapshot()
+        : [];
+    let usersLoaded = currentUsers.length > 0;
+    let hubUsersLoaded = currentHubUsers.length > 0;
     let viewerUser = null;
     let isEditingAbout = false;
     const openReplyNoteIds = new Set();
 
-    bindOnlinePresenceBar(service, function () {
-      return viewerUser;
-    });
+    try {
+      bindOnlinePresenceBar(service, function () {
+        return viewerUser;
+      });
+    } catch (err) {
+      console.warn('[QGPerfil] Aviso na barra de presença:', err);
+    }
 
-    function resolveHubEntry(userId) {
-      const fromHub = (currentHubUsers || []).find(function (hu) { return hu.id === userId; });
+    function normalizeMatchKey(val) {
+      return String(val || '').trim().toLowerCase();
+    }
+
+    function findLegacyUser(rawRef) {
+      const needle = normalizeMatchKey(rawRef);
+      if (!needle) return null;
+      return (
+        (currentUsers || []).find(function (u) {
+          if (!u) return false;
+          return (
+            normalizeMatchKey(u.id) === needle ||
+            normalizeMatchKey(u.username) === needle ||
+            normalizeMatchKey(u.profileKind) === needle
+          );
+        }) || null
+      );
+    }
+
+    function resolveHubEntry(rawRef) {
+      const needle = normalizeMatchKey(rawRef);
+      if (!needle) return null;
+      const fromHub = (currentHubUsers || []).find(function (hu) {
+        if (!hu) return false;
+        return normalizeMatchKey(hu.id) === needle || normalizeMatchKey(hu.username) === needle;
+      });
       if (fromHub) return fromHub;
-      const fromLegacy = (currentUsers || []).find(function (u) { return u.id === userId; });
+
+      const fromLegacy = findLegacyUser(rawRef);
       if (!fromLegacy) return null;
       return {
         id: fromLegacy.id,
@@ -9740,422 +9804,479 @@
       }
     }
 
+    function resolveActiveTargetId() {
+      if (requestedId) {
+        const matched = resolveHubEntry(requestedId);
+        return matched ? matched.id : requestedId;
+      }
+      return viewerUser ? viewerUser.id : '';
+    }
+
     function renderProfilePage() {
-      const sessionUid = service.getSessionUserId();
-      viewerUser = (currentUsers || []).find(function (u) {
-        return u.id === sessionUid && u.approvalStatus === 'approved';
-      }) || null;
+      try {
+        const sessionUid = service.getSessionUserId();
+        viewerUser =
+          (currentUsers || []).find(function (u) {
+            return u && u.id === sessionUid && u.approvalStatus !== 'pending' && u.approvalStatus !== 'rejected';
+          }) || null;
 
-      if (!usersLoaded && !hubUsersLoaded) return;
+        syncBackButtonLabelAndHref();
 
-      if (!viewerUser) {
-        if (noSessionEl) noSessionEl.hidden = false;
-        if (notFoundEl) notFoundEl.hidden = true;
-        if (mainContentEl) mainContentEl.hidden = true;
-        return;
-      }
-
-      if (noSessionEl) noSessionEl.hidden = true;
-      service.setUserOnline(viewerUser);
-
-      const targetId = requestedId || viewerUser.id;
-      const targetHub = resolveHubEntry(targetId);
-      const targetLegacy = (currentUsers || []).find(function (u) { return u.id === targetId; }) || null;
-      const viewerHub = resolveHubEntry(viewerUser.id);
-
-      if (!targetHub) {
-        if (usersLoaded && hubUsersLoaded) {
-          if (notFoundEl) notFoundEl.hidden = false;
-          if (mainContentEl) mainContentEl.hidden = true;
-        }
-        return;
-      }
-
-      if (notFoundEl) notFoundEl.hidden = true;
-      if (mainContentEl) mainContentEl.hidden = false;
-
-      const isOwnProfile = viewerUser.id === targetHub.id;
-      const isMaster = Boolean(
-        (viewerHub && viewerHub.permissoes && viewerHub.permissoes.acessoTotalMaster) ||
-          (viewerHub && viewerHub.tipoUsuario === 'master') ||
-          viewerUser.rank === 'General' ||
-          viewerUser.profileKind === 'papai'
-      );
-      const canModerateProfile = isOwnProfile || isMaster;
-
-      if (pageTitleEl) {
-        pageTitleEl.textContent = isOwnProfile ? 'Meu Perfil' : 'Perfil de ' + (targetHub.nome || 'Integrante');
-      }
-      if (masterBannerEl) {
-        masterBannerEl.hidden = !(isMaster && !isOwnProfile);
-      }
-
-      renderHubAvatar(avatarFrameEl, targetHub, service);
-      if (displayNameEl) displayNameEl.textContent = targetHub.nome || 'Integrante';
-      if (usernameEl) usernameEl.textContent = '@' + (targetHub.username || targetHub.id);
-      if (typeBadgeEl) {
-        typeBadgeEl.textContent = formatHubUserTypeLabel(targetHub.tipoUsuario);
-        typeBadgeEl.className = getHubTypeBadgeClass(targetHub.tipoUsuario);
-      }
-      if (rankBadgeEl) {
-        const rankName = (targetLegacy && targetLegacy.rank) || (targetHub.tipoUsuario === 'master' ? 'General' : 'Membro');
-        rankBadgeEl.textContent = '★ ' + rankName;
-        rankBadgeEl.className = 'rank-tag ' + getRankClass(rankName);
-      }
-      if (statusPillEl) {
-        const online = isTargetOnline(targetHub.id) || targetHub.statusOnline === true;
-        statusPillEl.textContent = online ? '🟢 Online agora' : '⚪ Offline';
-        statusPillEl.classList.toggle('is-online', online);
-      }
-
-      // Ações de relacionamento / dono
-      if (relationActionsEl) {
-        relationActionsEl.innerHTML = '';
-        if (isOwnProfile) {
-          const selfBadge = document.createElement('span');
-          selfBadge.className = 'hub-count-badge';
-          selfBadge.textContent = '✨ Seu perfil no QG';
-          relationActionsEl.appendChild(selfBadge);
-
-          if (viewerUser.profileKind === 'papai' || viewerUser.rank === 'General') {
-            const admLink = document.createElement('a');
-            admLink.href = 'papai.html';
-            admLink.className = 'btn btn--primary btn--sm tactile';
-            admLink.textContent = '🛡️ Sala de Comando';
-            relationActionsEl.appendChild(admLink);
-          } else {
-            const photosLink = document.createElement('a');
-            photosLink.href = 'usuario.html?uid=' + encodeURIComponent(viewerUser.id);
-            photosLink.className = 'btn btn--secondary btn--sm tactile';
-            photosLink.textContent = '📸 Minhas Fotos';
-            relationActionsEl.appendChild(photosLink);
-          }
-        } else {
-          const rel = service.getFriendshipRelation(currentFriendships, viewerUser.id, targetHub.id);
-          if (rel && rel.status === 'aceito') {
-            const friendPill = document.createElement('span');
-            friendPill.className = 'hub-count-badge';
-            friendPill.textContent = '🤝 Amigos confirmados ✓';
-            relationActionsEl.appendChild(friendPill);
-          } else if (rel && rel.status === 'pendente' && rel.solicitanteId === viewerUser.id) {
-            const sentBtn = document.createElement('button');
-            sentBtn.type = 'button';
-            sentBtn.disabled = true;
-            sentBtn.className = 'btn btn--secondary btn--sm tactile';
-            sentBtn.textContent = '⏳ Pedido de amizade enviado';
-            relationActionsEl.appendChild(sentBtn);
-          } else if (rel && rel.status === 'pendente') {
-            const accBtn = document.createElement('button');
-            accBtn.type = 'button';
-            accBtn.className = 'btn btn--success btn--sm tactile';
-            accBtn.textContent = '✅ Aceitar amizade';
-            accBtn.addEventListener('click', async function () {
-              try {
-                await service.respondFriendRequest(rel.id, true);
-                showToast('Agora vocês são amigos no QG!', 'success');
-              } catch (err) {
-                showToast((err && err.message) || 'Erro ao aceitar pedido.', 'error');
-              }
-            });
-            const rejBtn = document.createElement('button');
-            rejBtn.type = 'button';
-            rejBtn.className = 'btn btn--danger-outline btn--sm tactile';
-            rejBtn.textContent = '✖ Recusar';
-            rejBtn.addEventListener('click', async function () {
-              try {
-                await service.respondFriendRequest(rel.id, false);
-                showToast('Pedido recusado.', 'success');
-              } catch (err) {
-                showToast((err && err.message) || 'Erro ao recusar pedido.', 'error');
-              }
-            });
-            relationActionsEl.appendChild(accBtn);
-            relationActionsEl.appendChild(rejBtn);
-          } else {
-            const addBtn = document.createElement('button');
-            addBtn.type = 'button';
-            addBtn.className = 'btn btn--primary btn--sm tactile';
-            addBtn.textContent = '+ Pedido de Amizade';
-            addBtn.addEventListener('click', async function () {
-              try {
-                await service.sendFriendRequest(viewerHub || viewerUser, targetHub);
-                showToast('Pedido de amizade enviado para ' + targetHub.nome + '!', 'success');
-              } catch (err) {
-                showToast((err && err.message) || 'Não foi possível enviar o pedido.', 'error');
-              }
-            });
-            relationActionsEl.appendChild(addBtn);
-          }
-        }
-      }
-
-      // Sobre Mim e Jogos Favoritos
-      if (bioTextEl) {
-        bioTextEl.textContent =
-          targetHub.bio ||
-          (isOwnProfile
-            ? 'Você ainda não escreveu seu texto "Sobre Mim". Toque em editar para contar um pouco sobre você!'
-            : 'Este integrante ainda não preencheu o campo Sobre Mim.');
-      }
-      if (btnEditAbout) {
-        btnEditAbout.hidden = !isOwnProfile || isEditingAbout;
-      }
-      if (aboutForm) {
-        aboutForm.hidden = !(isOwnProfile && isEditingAbout);
-      }
-      if (gamesChipsEl) {
-        gamesChipsEl.innerHTML = '';
-        const games = Array.isArray(targetHub.jogosFavoritos) ? targetHub.jogosFavoritos.filter(Boolean) : [];
-        if (games.length === 0) {
-          gamesChipsEl.innerHTML = '<p class="hub-empty-note">Nenhum jogo favorito informado ainda.</p>';
-        } else {
-          games.forEach(function (game) {
-            const chip = document.createElement('span');
-            chip.className = 'hub-game-chip';
-            chip.textContent = game;
-            gamesChipsEl.appendChild(chip);
-          });
-        }
-      }
-
-      // Mural de Recados (Privado por padrão + visibilidade estrita)
-      if (noteForm) {
-        noteForm.hidden = isOwnProfile;
-      }
-      if (muralSubtitleEl) {
-        muralSubtitleEl.textContent = isOwnProfile
-          ? 'Recados recebidos — escolha quais ficam públicos, privados, exclua ou responda'
-          : 'Envie um recado para ' + (targetHub.nome || 'este integrante') + ' (sempre privado por padrão)';
-      }
-      if (privacyHintEl) {
-        if (isOwnProfile) {
-          privacyHintEl.textContent =
-            '🔒 Você vê todos os recados recebidos. Apenas os marcados como Públicos ficam visíveis para outros visitantes do seu perfil.';
-        } else if (isMaster) {
-          privacyHintEl.textContent =
-            '🛡️ Visão Master do Papai: exibindo recados públicos e privados deste perfil para supervisão familiar.';
-        } else {
-          privacyHintEl.textContent =
-            '🔒 Privacidade ativa: você vê apenas os recados que ' +
-            (targetHub.nome || 'o dono') +
-            ' tornou públicos e os recados privados que você mesmo enviou.';
-        }
-      }
-
-      const visibleNotes = service.filterVisibleProfileNotes(
-        currentProfileNotes,
-        targetHub.id,
-        viewerUser.id,
-        isMaster
-      );
-
-      if (notesCountEl) {
-        notesCountEl.textContent =
-          visibleNotes.length + (visibleNotes.length === 1 ? ' recado' : ' recados');
-      }
-
-      if (notesListEl) {
-        notesListEl.innerHTML = '';
-        if (visibleNotes.length === 0) {
-          notesListEl.innerHTML =
-            '<p class="hub-empty-note">' +
-            (isOwnProfile
-              ? 'Você ainda não recebeu recados no seu mural.'
-              : 'Nenhum recado visível neste mural ainda. Envie o primeiro recado privado acima!') +
-            '</p>';
+        if (!usersLoaded && !hubUsersLoaded && !requestedId) {
           return;
         }
 
-        visibleNotes.forEach(function (note) {
-          const isPublic = note.visibilidade === 'publico';
-          const card = document.createElement('article');
-          card.className = 'perfil-note-card ' + (isPublic ? 'is-public' : 'is-private');
+        if (!viewerUser && !requestedId) {
+          if (noSessionEl) noSessionEl.hidden = false;
+          if (notFoundEl) notFoundEl.hidden = true;
+          if (mainContentEl) mainContentEl.hidden = true;
+          return;
+        }
 
-          const head = document.createElement('div');
-          head.className = 'perfil-note-card__head';
+        if (noSessionEl) noSessionEl.hidden = true;
+        if (viewerUser) {
+          try {
+            service.setUserOnline(viewerUser);
+          } catch (e) {}
+        }
 
-          const authorWrap = document.createElement('div');
-          authorWrap.className = 'perfil-note-card__author';
+        const targetId = resolveActiveTargetId();
+        const targetHub = resolveHubEntry(targetId);
+        const targetLegacy = findLegacyUser(targetId);
+        const viewerHub = viewerUser ? resolveHubEntry(viewerUser.id) : null;
 
-          const av = document.createElement('div');
-          av.className = 'user-avatar-badge';
-          const authorHub = resolveHubEntry(note.autorId) || {
-            id: note.autorId,
-            nome: note.autorNome,
-            avatar: note.autorAvatar || '👤',
-            avatarUrl: note.autorAvatarUrl || '',
-          };
-          renderHubAvatar(av, authorHub, service);
+        if (!targetHub) {
+          if (usersLoaded || hubUsersLoaded) {
+            if (notFoundEl) notFoundEl.hidden = false;
+            if (mainContentEl) mainContentEl.hidden = true;
+          }
+          return;
+        }
 
-          const authorMeta = document.createElement('div');
-          authorMeta.className = 'perfil-note-card__author-meta';
+        if (notFoundEl) notFoundEl.hidden = true;
+        if (mainContentEl) mainContentEl.hidden = false;
+        if (guestLoginHintEl) guestLoginHintEl.hidden = Boolean(viewerUser);
 
-          const authorLink = document.createElement('a');
-          authorLink.className = 'perfil-note-card__author-link';
-          authorLink.href = getStandardProfileHref(note.autorId, fromParam === 'papai' ? 'papai' : '');
-          authorLink.textContent =
-            (note.autorId === viewerUser.id ? 'Você (' + (note.autorNome || 'Integrante') + ')' : note.autorNome || 'Integrante');
+        const isOwnProfile = Boolean(viewerUser && viewerUser.id === targetHub.id);
+        const isMaster = Boolean(
+          viewerUser &&
+            ((viewerHub && viewerHub.permissoes && viewerHub.permissoes.acessoTotalMaster) ||
+              (viewerHub && viewerHub.tipoUsuario === 'master') ||
+              viewerUser.rank === 'General' ||
+              viewerUser.profileKind === 'papai')
+        );
+        const canModerateProfile = isOwnProfile || isMaster;
 
-          const timeSpan = document.createElement('span');
-          timeSpan.className = 'perfil-note-card__time';
-          timeSpan.textContent = formatNoteDateTime(note.criadoEmMs);
+        if (pageTitleEl) {
+          pageTitleEl.textContent = isOwnProfile
+            ? 'Meu Perfil'
+            : 'Perfil de ' + (targetHub.nome || 'Integrante');
+        }
+        if (masterBannerEl) {
+          masterBannerEl.hidden = !(isMaster && !isOwnProfile);
+        }
 
-          authorMeta.appendChild(authorLink);
-          authorMeta.appendChild(timeSpan);
-          authorWrap.appendChild(av);
-          authorWrap.appendChild(authorMeta);
+        try {
+          renderHubAvatar(avatarFrameEl, targetHub, service);
+        } catch (err) {
+          if (avatarFrameEl) avatarFrameEl.textContent = (targetHub && targetHub.avatar) || '👤';
+        }
+        if (displayNameEl) displayNameEl.textContent = targetHub.nome || 'Integrante';
+        if (usernameEl) usernameEl.textContent = '@' + (targetHub.username || targetHub.id);
+        if (typeBadgeEl) {
+          typeBadgeEl.textContent = formatHubUserTypeLabel(targetHub.tipoUsuario || 'familia');
+          typeBadgeEl.className = getHubTypeBadgeClass(targetHub.tipoUsuario || 'familia');
+        }
+        if (rankBadgeEl) {
+          const rankName =
+            (targetLegacy && targetLegacy.rank) ||
+            (targetHub.tipoUsuario === 'master' ? 'General' : 'Membro');
+          rankBadgeEl.textContent = '★ ' + rankName;
+          rankBadgeEl.className = 'rank-tag ' + getRankClass(rankName);
+        }
+        if (statusPillEl) {
+          const online = isTargetOnline(targetHub.id) || targetHub.statusOnline === true;
+          statusPillEl.textContent = online ? '🟢 Online agora' : '⚪ Offline';
+          statusPillEl.classList.toggle('is-online', online);
+        }
 
-          const visPill = document.createElement('span');
-          visPill.className = 'perfil-note-vis-pill ' + (isPublic ? 'is-public' : 'is-private');
-          visPill.textContent = isPublic ? '🌐 Público' : '🔒 Privado';
+        // Ações de relacionamento / dono
+        if (relationActionsEl) {
+          relationActionsEl.innerHTML = '';
+          if (!viewerUser) {
+            const loginPromptLink = document.createElement('a');
+            loginPromptLink.href = 'index.html';
+            loginPromptLink.className = 'btn btn--primary btn--sm tactile';
+            loginPromptLink.textContent = '🔑 Entrar no QG para interagir';
+            relationActionsEl.appendChild(loginPromptLink);
+          } else if (isOwnProfile) {
+            const selfBadge = document.createElement('span');
+            selfBadge.className = 'hub-count-badge';
+            selfBadge.textContent = '✨ Seu perfil no QG';
+            relationActionsEl.appendChild(selfBadge);
 
-          head.appendChild(authorWrap);
-          head.appendChild(visPill);
-          card.appendChild(head);
+            if (viewerUser.profileKind === 'papai' || viewerUser.rank === 'General') {
+              const admLink = document.createElement('a');
+              admLink.href = 'papai.html';
+              admLink.className = 'btn btn--primary btn--sm tactile';
+              admLink.textContent = '🛡️ Sala de Comando';
+              relationActionsEl.appendChild(admLink);
+            } else {
+              const photosLink = document.createElement('a');
+              photosLink.href = 'usuario.html?uid=' + encodeURIComponent(viewerUser.id);
+              photosLink.className = 'btn btn--secondary btn--sm tactile';
+              photosLink.textContent = '📸 Minhas Fotos';
+              relationActionsEl.appendChild(photosLink);
+            }
+          } else {
+            const rel = service.getFriendshipRelation(currentFriendships, viewerUser.id, targetHub.id);
+            if (rel && rel.status === 'aceito') {
+              const friendPill = document.createElement('span');
+              friendPill.className = 'hub-count-badge';
+              friendPill.textContent = '🤝 Amigos confirmados ✓';
+              relationActionsEl.appendChild(friendPill);
+            } else if (rel && rel.status === 'pendente' && rel.solicitanteId === viewerUser.id) {
+              const sentBtn = document.createElement('button');
+              sentBtn.type = 'button';
+              sentBtn.disabled = true;
+              sentBtn.className = 'btn btn--secondary btn--sm tactile';
+              sentBtn.textContent = '⏳ Pedido de amizade enviado';
+              relationActionsEl.appendChild(sentBtn);
+            } else if (rel && rel.status === 'pendente') {
+              const accBtn = document.createElement('button');
+              accBtn.type = 'button';
+              accBtn.className = 'btn btn--success btn--sm tactile';
+              accBtn.textContent = '✅ Aceitar amizade';
+              accBtn.addEventListener('click', async function () {
+                try {
+                  await service.respondFriendRequest(rel.id, true);
+                  showToast('Agora vocês são amigos no QG!', 'success');
+                } catch (err) {
+                  showToast((err && err.message) || 'Erro ao aceitar pedido.', 'error');
+                }
+              });
+              const rejBtn = document.createElement('button');
+              rejBtn.type = 'button';
+              rejBtn.className = 'btn btn--danger-outline btn--sm tactile';
+              rejBtn.textContent = '✖ Recusar';
+              rejBtn.addEventListener('click', async function () {
+                try {
+                  await service.respondFriendRequest(rel.id, false);
+                  showToast('Pedido recusado.', 'success');
+                } catch (err) {
+                  showToast((err && err.message) || 'Erro ao recusar pedido.', 'error');
+                }
+              });
+              relationActionsEl.appendChild(accBtn);
+              relationActionsEl.appendChild(rejBtn);
+            } else {
+              const addBtn = document.createElement('button');
+              addBtn.type = 'button';
+              addBtn.className = 'btn btn--primary btn--sm tactile';
+              addBtn.textContent = '+ Pedido de Amizade';
+              addBtn.addEventListener('click', async function () {
+                try {
+                  await service.sendFriendRequest(viewerHub || viewerUser, targetHub);
+                  showToast('Pedido de amizade enviado para ' + targetHub.nome + '!', 'success');
+                } catch (err) {
+                  showToast((err && err.message) || 'Não foi possível enviar o pedido.', 'error');
+                }
+              });
+              relationActionsEl.appendChild(addBtn);
+            }
+          }
+        }
 
-          if (note.respostaParaTextoResumo) {
-            const quote = document.createElement('div');
-            quote.className = 'perfil-note-reply-quote';
-            quote.textContent = '↩️ Em resposta ao seu recado: "' + note.respostaParaTextoResumo + '"';
-            card.appendChild(quote);
+        // Sobre Mim e Jogos Favoritos
+        if (bioTextEl) {
+          bioTextEl.textContent =
+            targetHub.bio ||
+            (isOwnProfile
+              ? 'Você ainda não escreveu seu texto "Sobre Mim". Toque em editar para contar um pouco sobre você!'
+              : 'Este integrante ainda não preencheu o campo Sobre Mim.');
+        }
+        if (btnEditAbout) {
+          btnEditAbout.hidden = !isOwnProfile || isEditingAbout;
+        }
+        if (aboutForm) {
+          aboutForm.hidden = !(isOwnProfile && isEditingAbout);
+        }
+        if (gamesChipsEl) {
+          gamesChipsEl.innerHTML = '';
+          const games = Array.isArray(targetHub.jogosFavoritos)
+            ? targetHub.jogosFavoritos.filter(Boolean)
+            : [];
+          if (games.length === 0) {
+            gamesChipsEl.innerHTML = '<p class="hub-empty-note">Nenhum jogo favorito informado ainda.</p>';
+          } else {
+            games.forEach(function (game) {
+              const chip = document.createElement('span');
+              chip.className = 'hub-game-chip';
+              chip.textContent = game;
+              gamesChipsEl.appendChild(chip);
+            });
+          }
+        }
+
+        // Mural de Recados (Privado por padrão + visibilidade estrita)
+        if (noteForm) {
+          noteForm.hidden = !viewerUser || isOwnProfile;
+        }
+        if (muralSubtitleEl) {
+          if (!viewerUser) {
+            muralSubtitleEl.textContent =
+              'Recados públicos de ' + (targetHub.nome || 'este integrante');
+          } else {
+            muralSubtitleEl.textContent = isOwnProfile
+              ? 'Recados recebidos — escolha quais ficam públicos, privados, exclua ou responda'
+              : 'Envie um recado para ' + (targetHub.nome || 'este integrante') + ' (sempre privado por padrão)';
+          }
+        }
+        if (privacyHintEl) {
+          if (!viewerUser) {
+            privacyHintEl.textContent =
+              '🔒 Visitante sem sessão: exibindo somente os recados marcados como públicos pelo dono do perfil.';
+          } else if (isOwnProfile) {
+            privacyHintEl.textContent =
+              '🔒 Você vê todos os recados recebidos. Apenas os marcados como Públicos ficam visíveis para outros visitantes do seu perfil.';
+          } else if (isMaster) {
+            privacyHintEl.textContent =
+              '🛡️ Visão Master do Papai: exibindo recados públicos e privados deste perfil para supervisão familiar.';
+          } else {
+            privacyHintEl.textContent =
+              '🔒 Privacidade ativa: você vê apenas os recados que ' +
+              (targetHub.nome || 'o dono') +
+              ' tornou públicos e os recados privados que você mesmo enviou.';
+          }
+        }
+
+        const visibleNotes = service.filterVisibleProfileNotes(
+          currentProfileNotes,
+          targetHub.id,
+          viewerUser,
+          isMaster
+        );
+
+        if (notesCountEl) {
+          notesCountEl.textContent =
+            visibleNotes.length + (visibleNotes.length === 1 ? ' recado' : ' recados');
+        }
+
+        if (notesListEl) {
+          notesListEl.innerHTML = '';
+          if (visibleNotes.length === 0) {
+            notesListEl.innerHTML =
+              '<p class="hub-empty-note">' +
+              (isOwnProfile
+                ? 'Você ainda não recebeu recados no seu mural.'
+                : viewerUser
+                ? 'Nenhum recado visível neste mural ainda. Envie o primeiro recado privado acima!'
+                : 'Nenhum recado público neste mural ainda.') +
+              '</p>';
+            return;
           }
 
-          const bodyP = document.createElement('p');
-          bodyP.className = 'perfil-note-card__text';
-          bodyP.textContent = note.texto || '';
-          card.appendChild(bodyP);
+          visibleNotes.forEach(function (note) {
+            const isPublic = note.visibilidade === 'publico';
+            const card = document.createElement('article');
+            card.className = 'perfil-note-card ' + (isPublic ? 'is-public' : 'is-private');
 
-          if (canModerateProfile) {
-            const actions = document.createElement('div');
-            actions.className = 'perfil-note-actions';
+            const head = document.createElement('div');
+            head.className = 'perfil-note-card__head';
 
-            const btnPublic = document.createElement('button');
-            btnPublic.type = 'button';
-            btnPublic.className =
-              'btn btn--secondary btn--sm tactile' + (isPublic ? ' btn--is-current' : '');
-            btnPublic.disabled = isPublic;
-            btnPublic.textContent = '🌐 Tornar público';
-            btnPublic.addEventListener('click', async function () {
-              try {
-                await service.setProfileNoteVisibility(note.id, 'publico', viewerHub || viewerUser);
-                showToast('Recado marcado como público no seu perfil!', 'success');
-              } catch (err) {
-                showToast((err && err.message) || 'Erro ao alterar privacidade.', 'error');
-              }
-            });
+            const authorWrap = document.createElement('div');
+            authorWrap.className = 'perfil-note-card__author';
 
-            const btnPrivate = document.createElement('button');
-            btnPrivate.type = 'button';
-            btnPrivate.className =
-              'btn btn--secondary btn--sm tactile' + (!isPublic ? ' btn--is-current' : '');
-            btnPrivate.disabled = !isPublic;
-            btnPrivate.textContent = '🔒 Manter privado';
-            btnPrivate.addEventListener('click', async function () {
-              try {
-                await service.setProfileNoteVisibility(note.id, 'privado', viewerHub || viewerUser);
-                showToast('Recado mantido como privado.', 'success');
-              } catch (err) {
-                showToast((err && err.message) || 'Erro ao alterar privacidade.', 'error');
-              }
-            });
+            const av = document.createElement('div');
+            av.className = 'user-avatar-badge';
+            const authorHub = resolveHubEntry(note.autorId) || {
+              id: note.autorId,
+              nome: note.autorNome,
+              avatar: note.autorAvatar || '👤',
+              avatarUrl: note.autorAvatarUrl || '',
+            };
+            try {
+              renderHubAvatar(av, authorHub, service);
+            } catch (e) {
+              av.textContent = (authorHub && authorHub.avatar) || '👤';
+            }
 
-            const btnDelete = document.createElement('button');
-            btnDelete.type = 'button';
-            btnDelete.className = 'btn btn--danger-outline btn--sm tactile';
-            btnDelete.textContent = '🗑️ Excluir';
-            btnDelete.addEventListener('click', async function () {
-              try {
-                await service.deleteProfileNote(note.id, viewerHub || viewerUser);
-                openReplyNoteIds.delete(note.id);
-                showToast('Recado excluído do mural.', 'success');
-              } catch (err) {
-                showToast((err && err.message) || 'Não foi possível excluir.', 'error');
-              }
-            });
+            const authorMeta = document.createElement('div');
+            authorMeta.className = 'perfil-note-card__author-meta';
 
-            const btnReply = document.createElement('button');
-            btnReply.type = 'button';
-            btnReply.className = 'btn btn--primary btn--sm tactile';
-            btnReply.textContent = openReplyNoteIds.has(note.id) ? 'Fechar resposta' : '💬 Responder';
-            btnReply.addEventListener('click', function () {
-              if (openReplyNoteIds.has(note.id)) {
-                openReplyNoteIds.delete(note.id);
-              } else {
-                openReplyNoteIds.add(note.id);
-              }
-              renderProfilePage();
-            });
+            const authorLink = document.createElement('a');
+            authorLink.className = 'perfil-note-card__author-link';
+            authorLink.href = getStandardProfileHref(note.autorId, fromParam === 'papai' ? 'papai' : '');
+            authorLink.textContent =
+              viewerUser && note.autorId === viewerUser.id
+                ? 'Você (' + (note.autorNome || 'Integrante') + ')'
+                : note.autorNome || 'Integrante';
 
-            actions.appendChild(btnPublic);
-            actions.appendChild(btnPrivate);
-            actions.appendChild(btnDelete);
-            actions.appendChild(btnReply);
-            card.appendChild(actions);
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'perfil-note-card__time';
+            timeSpan.textContent = formatNoteDateTime(note.criadoEmMs);
 
-            if (openReplyNoteIds.has(note.id)) {
-              const replyForm = document.createElement('form');
-              replyForm.className = 'perfil-reply-form';
+            authorMeta.appendChild(authorLink);
+            authorMeta.appendChild(timeSpan);
+            authorWrap.appendChild(av);
+            authorWrap.appendChild(authorMeta);
 
-              const hint = document.createElement('p');
-              hint.className = 'perfil-reply-form__hint';
-              hint.textContent =
-                '📩 Sua resposta será enviada como novo recado privado no mural de ' +
-                (note.autorNome || 'quem enviou') +
-                '.';
+            const visPill = document.createElement('span');
+            visPill.className = 'perfil-note-vis-pill ' + (isPublic ? 'is-public' : 'is-private');
+            visPill.textContent = isPublic ? '🌐 Público' : '🔒 Privado';
 
-              const replyInput = document.createElement('textarea');
-              replyInput.className = 'field-textarea';
-              replyInput.maxLength = 400;
-              replyInput.required = true;
-              replyInput.placeholder = 'Escreva sua resposta para ' + (note.autorNome || 'este integrante') + '...';
+            head.appendChild(authorWrap);
+            head.appendChild(visPill);
+            card.appendChild(head);
 
-              const replyActions = document.createElement('div');
-              replyActions.className = 'perfil-reply-form__actions';
+            if (note.respostaParaTextoResumo) {
+              const quote = document.createElement('div');
+              quote.className = 'perfil-note-reply-quote';
+              quote.textContent = '↩️ Em resposta ao seu recado: "' + note.respostaParaTextoResumo + '"';
+              card.appendChild(quote);
+            }
 
-              const sendReplyBtn = document.createElement('button');
-              sendReplyBtn.type = 'submit';
-              sendReplyBtn.className = 'btn btn--primary btn--sm tactile';
-              sendReplyBtn.textContent = 'Enviar resposta no perfil de ' + (note.autorNome || 'autor');
+            const bodyP = document.createElement('p');
+            bodyP.className = 'perfil-note-card__text';
+            bodyP.textContent = note.texto || '';
+            card.appendChild(bodyP);
 
-              const cancelReplyBtn = document.createElement('button');
-              cancelReplyBtn.type = 'button';
-              cancelReplyBtn.className = 'btn btn--secondary btn--sm tactile';
-              cancelReplyBtn.textContent = 'Cancelar';
-              cancelReplyBtn.addEventListener('click', function () {
-                openReplyNoteIds.delete(note.id);
-                renderProfilePage();
-              });
+            if (canModerateProfile) {
+              const actions = document.createElement('div');
+              actions.className = 'perfil-note-actions';
 
-              replyForm.addEventListener('submit', async function (event) {
-                event.preventDefault();
-                const textoResp = replyInput.value.trim();
-                if (!textoResp) return;
-                sendReplyBtn.disabled = true;
+              const btnPublic = document.createElement('button');
+              btnPublic.type = 'button';
+              btnPublic.className =
+                'btn btn--secondary btn--sm tactile' + (isPublic ? ' btn--is-current' : '');
+              btnPublic.disabled = isPublic;
+              btnPublic.textContent = '🌐 Tornar público';
+              btnPublic.addEventListener('click', async function () {
                 try {
-                  await service.replyToProfileNote(note, textoResp, viewerHub || viewerUser);
-                  openReplyNoteIds.delete(note.id);
-                  showToast(
-                    'Resposta enviada como recado privado no perfil de ' + (note.autorNome || 'autor') + '!',
-                    'success'
-                  );
+                  await service.setProfileNoteVisibility(note.id, 'publico', viewerHub || viewerUser);
+                  showToast('Recado marcado como público no seu perfil!', 'success');
                 } catch (err) {
-                  showToast((err && err.message) || 'Erro ao enviar resposta.', 'error');
-                } finally {
-                  sendReplyBtn.disabled = false;
+                  showToast((err && err.message) || 'Erro ao alterar privacidade.', 'error');
                 }
               });
 
-              replyActions.appendChild(sendReplyBtn);
-              replyActions.appendChild(cancelReplyBtn);
-              replyForm.appendChild(hint);
-              replyForm.appendChild(replyInput);
-              replyForm.appendChild(replyActions);
-              card.appendChild(replyForm);
-            }
-          }
+              const btnPrivate = document.createElement('button');
+              btnPrivate.type = 'button';
+              btnPrivate.className =
+                'btn btn--secondary btn--sm tactile' + (!isPublic ? ' btn--is-current' : '');
+              btnPrivate.disabled = !isPublic;
+              btnPrivate.textContent = '🔒 Manter privado';
+              btnPrivate.addEventListener('click', async function () {
+                try {
+                  await service.setProfileNoteVisibility(note.id, 'privado', viewerHub || viewerUser);
+                  showToast('Recado mantido como privado.', 'success');
+                } catch (err) {
+                  showToast((err && err.message) || 'Erro ao alterar privacidade.', 'error');
+                }
+              });
 
-          notesListEl.appendChild(card);
-        });
+              const btnDelete = document.createElement('button');
+              btnDelete.type = 'button';
+              btnDelete.className = 'btn btn--danger-outline btn--sm tactile';
+              btnDelete.textContent = '🗑️ Excluir';
+              btnDelete.addEventListener('click', async function () {
+                try {
+                  await service.deleteProfileNote(note.id, viewerHub || viewerUser);
+                  openReplyNoteIds.delete(note.id);
+                  showToast('Recado excluído do mural.', 'success');
+                } catch (err) {
+                  showToast((err && err.message) || 'Não foi possível excluir.', 'error');
+                }
+              });
+
+              const btnReply = document.createElement('button');
+              btnReply.type = 'button';
+              btnReply.className = 'btn btn--primary btn--sm tactile';
+              btnReply.textContent = openReplyNoteIds.has(note.id) ? 'Fechar resposta' : '💬 Responder';
+              btnReply.addEventListener('click', function () {
+                if (openReplyNoteIds.has(note.id)) {
+                  openReplyNoteIds.delete(note.id);
+                } else {
+                  openReplyNoteIds.add(note.id);
+                }
+                renderProfilePage();
+              });
+
+              actions.appendChild(btnPublic);
+              actions.appendChild(btnPrivate);
+              actions.appendChild(btnDelete);
+              actions.appendChild(btnReply);
+              card.appendChild(actions);
+
+              if (openReplyNoteIds.has(note.id)) {
+                const replyForm = document.createElement('form');
+                replyForm.className = 'perfil-reply-form';
+
+                const hint = document.createElement('p');
+                hint.className = 'perfil-reply-form__hint';
+                hint.textContent =
+                  '📩 Sua resposta será enviada como novo recado privado no mural de ' +
+                  (note.autorNome || 'quem enviou') +
+                  '.';
+
+                const replyInput = document.createElement('textarea');
+                replyInput.className = 'field-textarea';
+                replyInput.maxLength = 400;
+                replyInput.required = true;
+                replyInput.placeholder =
+                  'Escreva sua resposta para ' + (note.autorNome || 'este integrante') + '...';
+
+                const replyActions = document.createElement('div');
+                replyActions.className = 'perfil-reply-form__actions';
+
+                const sendReplyBtn = document.createElement('button');
+                sendReplyBtn.type = 'submit';
+                sendReplyBtn.className = 'btn btn--primary btn--sm tactile';
+                sendReplyBtn.textContent = 'Enviar resposta no perfil de ' + (note.autorNome || 'autor');
+
+                const cancelReplyBtn = document.createElement('button');
+                cancelReplyBtn.type = 'button';
+                cancelReplyBtn.className = 'btn btn--secondary btn--sm tactile';
+                cancelReplyBtn.textContent = 'Cancelar';
+                cancelReplyBtn.addEventListener('click', function () {
+                  openReplyNoteIds.delete(note.id);
+                  renderProfilePage();
+                });
+
+                replyForm.addEventListener('submit', async function (event) {
+                  event.preventDefault();
+                  const textoResp = replyInput.value.trim();
+                  if (!textoResp) return;
+                  sendReplyBtn.disabled = true;
+                  try {
+                    await service.replyToProfileNote(note.id, viewerHub || viewerUser, textoResp);
+                    openReplyNoteIds.delete(note.id);
+                    showToast(
+                      'Resposta enviada como recado privado no perfil de ' + (note.autorNome || 'autor') + '!',
+                      'success'
+                    );
+                  } catch (err) {
+                    showToast((err && err.message) || 'Erro ao enviar resposta.', 'error');
+                  } finally {
+                    sendReplyBtn.disabled = false;
+                  }
+                });
+
+                replyActions.appendChild(sendReplyBtn);
+                replyActions.appendChild(cancelReplyBtn);
+                replyForm.appendChild(hint);
+                replyForm.appendChild(replyInput);
+                replyForm.appendChild(replyActions);
+                card.appendChild(replyForm);
+              }
+            }
+
+            notesListEl.appendChild(card);
+          });
+        }
+      } catch (renderErr) {
+        console.error('[QGPerfil] Erro ao renderizar página de perfil:', renderErr);
+        showToast('Erro ao carregar informações do perfil. Recarregue a página.', 'error');
       }
     }
 
@@ -10209,7 +10330,8 @@
       noteForm.addEventListener('submit', async function (event) {
         event.preventDefault();
         if (!viewerUser || !noteInput) return;
-        const targetId = requestedId || viewerUser.id;
+        const targetId = resolveActiveTargetId() || viewerUser.id;
+        const targetHub = resolveHubEntry(targetId);
         const texto = noteInput.value.trim();
         if (!texto) {
           showToast('Escreva uma mensagem antes de enviar.', 'error');
@@ -10217,17 +10339,23 @@
         }
         const viewerHub = resolveHubEntry(viewerUser.id) || viewerUser;
         try {
-          await service.createProfileNote(
-            { perfilDestinoId: targetId, texto: texto },
-            viewerHub
-          );
+          await service.createProfileNote({
+            perfilDestinoId: targetId,
+            perfilDestinoNome: (targetHub && targetHub.nome) || '',
+            texto: texto,
+            autorUser: viewerHub,
+          });
           noteInput.value = '';
           showToast('Recado privado enviado para o mural!', 'success');
+          renderProfilePage();
         } catch (err) {
           showToast((err && err.message) || 'Não foi possível enviar o recado.', 'error');
         }
       });
     }
+
+    // Renderização síncrona imediata antes mesmo das respostas do Firestore
+    renderProfilePage();
 
     service.subscribeToUsers(function (users) {
       currentUsers = Array.isArray(users) ? users : [];

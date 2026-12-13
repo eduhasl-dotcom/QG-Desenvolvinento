@@ -15,12 +15,14 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="core/css/style.css?v=dev4.0.1" />
-    <script type="module" src="core/js/firebase-config.js?v=dev4.0.1"></script>
-    <script src="core/js/firebase-service.js?v=dev4.0.1" defer></script>
-    <script src="core/js/app.js?v=dev4.0.1" defer></script>
+    <link rel="stylesheet" href="core/css/style.css?v=dev4.0.2" />
+    <link rel="stylesheet" href="dev_ux/kit_ux.css?v=dev4.0.2" />
+    <script type="module" src="core/js/firebase-config.js?v=dev4.0.2"></script>
+    <script src="core/js/firebase-service.js?v=dev4.0.2" defer></script>
+    <script src="core/js/app.js?v=dev4.0.2" defer></script>
+    <script src="dev_ux/kit_ux.js?v=dev4.0.2" defer></script>
   </head>
-  <body data-page="profile-hub">
+  <body data-page="profile-hub" data-sistema-id="qgdopapai" data-origem-hub="" data-perfil-master="papai">
     <main class="page-shell">
       <!-- Barra Superior Padronizada -->
       <header class="inner-topbar">
@@ -28,7 +30,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m15 18-6-6 6-6" />
           </svg>
-          Voltar
+          <span id="btn-perfil-back-label">Voltar</span>
         </a>
         <h1 id="perfil-page-title" class="inner-topbar__title">Perfil do QG</h1>
         <img
@@ -72,6 +74,12 @@
         <div id="perfil-master-banner" class="perfil-master-banner" hidden>
           <span>🛡️ Modo Supervisão Master ativo — você visualiza todos os recados públicos e privados deste perfil.</span>
           <a href="papai.html" class="btn btn--secondary btn--sm tactile">Voltar ao Admin</a>
+        </div>
+
+        <!-- Faixa discreta quando visitante sem sessão acessa diretamente via ?u= ou ?id= -->
+        <div id="perfil-guest-login-hint" class="perfil-master-banner" hidden>
+          <span>👤 Visualizando perfil público. Entre com sua conta para pedir amizade ou enviar recados.</span>
+          <a href="index.html" class="btn btn--primary btn--sm tactile">Entrar no QG</a>
         </div>
 
         <!-- 1. Cartão Principal do Integrante -->
@@ -196,7 +204,6 @@
           />
           <span>Feito com muito amor pelo Papai ❤️</span>
         </div>
-        <span class="version-link version-link--static">dev 4.0.1</span>
       </footer>
     </main>
 

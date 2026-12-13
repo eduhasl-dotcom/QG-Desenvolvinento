@@ -58,6 +58,10 @@ export default defineConfig(() => {
             path.resolve(__dirname, 'chat-portatil'),
             path.resolve(distDir, 'chat-portatil'),
           );
+          copyDirRecursive(
+            path.resolve(__dirname, 'dev_ux'),
+            path.resolve(distDir, 'dev_ux'),
+          );
         },
       },
     ],

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Validação UX — Kit dev_ux/</title>
+    <meta
+      name="description"
+      content="Esqueleto limpo e escalável de Validação UX mobile-first com suporte multi-sistema, regras de bloqueio e resumo de auditoria."
+    />
+    <link rel="icon" type="image/png" href="../assets/imagens/logo-vertical.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./kit_ux.css" />
+    <script src="./kit_ux.js" defer></script>
+  </head>
+  <body
+    class="devux-body"
+    data-devux-page="validacao-ux"
+    data-sistema-id="qgdopapai"
+    data-origem-hub=""
+    data-perfil-master="papai"
+  >
+    <main class="devux-shell">
+      <header class="devux-topbar">
+        <div class="devux-topbar__left">
+          <a href="../index.html" class="dux-btn dux-btn--secondary dux-btn--sm">← Sistema</a>
+          <div>
+            <h1 class="devux-title">Validação UX</h1>
+            <p id="devux-active-system-badge" class="devux-subtitle">Sistema: qgdopapai</p>
+          </div>
+        </div>
+        <div class="devux-topbar__actions">
+          <a href="./mapa_site.html" class="dux-btn dux-btn--secondary dux-btn--sm">🗺️ Mapa do Site</a>
+        </div>
+      </header>
+
+      <!-- Barra de contexto multi-sistema (Hub Central DuGeekSP vs Sistema Individual) -->
+      <section id="devux-system-bar" class="dux-system-bar" aria-label="Contexto do sistema">
+        <span class="dux-system-bar__meta">Estrutura Multi-Sistema (Firestore + Cache Local)</span>
+        <div id="devux-system-tabs" class="dux-system-tabs"></div>
+      </section>
+
+      <!-- Sanfona Fixa de Arquitetura Futura de Permissões -->
+      <section class="dux-accordion-stack" aria-label="Arquitetura futura de permissões">
+        <article class="dux-accordion" data-dux-static-accordion>
+          <button type="button" class="dux-accordion__trigger" aria-expanded="false">
+            <div>
+              <h2 class="dux-accordion__title">
+                Informações Importantes &amp; Arquitetura Futura de Permissões
+              </h2>
+              <p class="dux-accordion__sub">
+                Planejamento estrutural para Hub Central DuGeekSP e sistemas individuais (ainda não ativo)
+              </p>
+            </div>
+            <div class="dux-accordion__right">
+              <svg class="dux-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+          </button>
+          <div class="dux-accordion__body">
+            <div class="dux-arch-box">
+              <div class="dux-arch-item">
+                <strong>Hierarquia de Contas Master:</strong> o Hub Central (<strong>DuGeekSP</strong>, conta <code>dev.dugik@gmail.com</code>) terá acesso Master irrestrito sobre todos os projetos, clientes, futuros clones do QG do Papai e domínios próprios. Nos sistemas individuais, serão reconhecidos o administrador direto (<code>dugiksp@gmail.com</code>) e o usuário Master local do sistema (<code>papai</code> em <code>admin.html</code> / <code>papai.html</code>).
+              </div>
+              <div class="dux-arch-item">
+                <strong>Acesso Cruzado Hub -&gt; Sistema:</strong> ao abrir a administração de qualquer sistema a partir de dentro do Hub Central <strong>DuGeekSP</strong>, o sistema de destino reconhecerá a origem/sessão do administrador do Hub Central (via atributos <code>data-origem-hub</code> / contexto seguro) para conceder acesso equivalente de administrador, somado ao login direto via Google para ambos os e-mails autorizados (<code>dev.dugik@gmail.com</code> e <code>dugiksp@gmail.com</code>) quando a autenticação for ativada em etapa futura.
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Criação sob demanda de novos blocos limpos (zero histórico antigo) -->
+      <section class="dux-card" aria-labelledby="dux-new-block-title">
+        <div class="dux-card__head">
+          <div>
+            <h2 id="dux-new-block-title" class="dux-card__title">Adicionar Novo Bloco / Item UX</h2>
+            <p class="dux-card__desc">
+              Esqueleto limpo: itens nascem sempre neutros (nunca marcados automaticamente).
+            </p>
+          </div>
+        </div>
+        <form id="devux-new-block-form" class="dux-inline-form">
+          <input
+            id="devux-new-block-title"
+            type="text"
+            class="dux-input"
+            placeholder="Tela ou fluxo UX (ex.: Perfil / Lobby)"
+            required
+          />
+          <input
+            id="devux-new-block-item"
+            type="text"
+            class="dux-input"
+            placeholder="Critério visual/mobile para validar..."
+            required
+          />
+          <button type="submit" class="dux-btn dux-btn--primary">+ Adicionar</button>
+        </form>
+      </section>
+
+      <!-- Lista Dinâmica de Sanfonas -->
+      <section id="devux-accordions" class="dux-accordion-stack" aria-label="Blocos de validação UX"></section>
+
+      <!-- Cofre / Informações Guardadas -->
+      <section class="dux-card" aria-labelledby="dux-vault-heading">
+        <div class="dux-card__head">
+          <div>
+            <h2 id="dux-vault-heading" class="dux-card__title">Informações Guardadas</h2>
+            <p class="dux-card__desc">
+              Chaves do Firebase, secrets do GitHub, dados de FTP e anotações de UI/UX.
+            </p>
+          </div>
+          <button type="button" id="btn-dux-open-info" class="dux-btn dux-btn--primary dux-btn--sm">
+            + Adicionar / Guardar Informação
+          </button>
+        </div>
+        <div id="devux-vault-list" class="dux-vault-list"></div>
+      </section>
+
+      <!-- Resumo de Auditoria Atualizável -->
+      <section class="dux-card" aria-labelledby="dux-summary-heading">
+        <div class="dux-card__head">
+          <div>
+            <h2 id="dux-summary-heading" class="dux-card__title">Resumo de Auditoria Atualizável</h2>
+            <p class="dux-card__desc">Pronto para atualizar ao vivo e colar em outra IA.</p>
+          </div>
+          <div class="dux-topbar__actions">
+            <button type="button" id="btn-dux-refresh-summary" class="dux-btn dux-btn--secondary dux-btn--sm">
+              ↻ Atualizar
+            </button>
+            <button type="button" id="btn-dux-copy-summary" class="dux-btn dux-btn--primary dux-btn--sm">
+              📋 Copiar
+            </button>
+          </div>
+        </div>
+        <textarea id="devux-audit-summary" class="dux-textarea" readonly></textarea>
+      </section>
+    </main>
+
+    <!-- 3 Botões Alinhados no Rodapé -->
+    <nav class="dux-bottom-bar" aria-label="Navegação dev_ux">
+      <div class="dux-bottom-bar__inner">
+        <a href="./validacao_dev.html" class="dux-btn dux-btn--secondary">Validação Dev</a>
+        <a href="./validacao_ux.html" class="dux-btn dux-btn--primary is-current">Validação UX</a>
+        <button type="button" id="btn-dux-open-rules" class="dux-btn dux-btn--danger">
+          Bloqueio / Regras
+        </button>
+      </div>
+    </nav>
+
+    <!-- Modal: Bloqueio / Regras -->
+    <div id="devux-rules-modal" class="dux-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dux-rules-modal-title" hidden>
+      <div class="dux-modal-card">
+        <div class="dux-modal-head">
+          <h3 id="dux-rules-modal-title" class="dux-modal-title">🔒 Bloqueio / Regras por Categoria</h3>
+          <button type="button" data-close-rules-modal class="dux-btn dux-btn--secondary dux-btn--sm">Fechar</button>
+        </div>
+        <div id="devux-rules-cat-tabs" class="dux-rules-cat-tabs"></div>
+        <div id="devux-rules-list"></div>
+        <form id="devux-rule-form" style="margin-top: 12px;">
+          <div class="dux-field">
+            <label class="dux-label" for="devux-rule-target">Arquivo, tela, módulo ou coleção</label>
+            <input id="devux-rule-target" type="text" class="dux-input" placeholder="Ex.: modulos/chat/* ou core/css/style.css" required />
+          </div>
+          <div class="dux-field">
+            <label class="dux-label" for="devux-rule-reason">Motivo / orientação para próximas IAs</label>
+            <input id="devux-rule-reason" type="text" class="dux-input" placeholder="Ex.: Módulo isolado estável, não modificar" />
+          </div>
+          <div class="dux-topbar__actions">
+            <button type="submit" class="dux-btn dux-btn--danger">Salvar regra</button>
+            <button type="button" id="btn-dux-download-rules" class="dux-btn dux-btn--secondary">Baixar regras_bloqueio.json</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Adicionar / Guardar Informação -->
+    <div id="devux-info-modal" class="dux-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="dux-info-modal-title" hidden>
+      <div class="dux-modal-card">
+        <div class="dux-modal-head">
+          <h3 id="dux-info-modal-title" class="dux-modal-title">📝 Guardar Informação do Projeto</h3>
+          <button type="button" data-close-info-modal class="dux-btn dux-btn--secondary dux-btn--sm">Fechar</button>
+        </div>
+        <form id="devux-info-form">
+          <div class="dux-field">
+            <label class="dux-label" for="devux-info-title">Título</label>
+            <input id="devux-info-title" type="text" class="dux-input" placeholder="Ex.: Chaves Firebase / FTP / Secrets GitHub" required />
+          </div>
+          <div class="dux-field">
+            <label class="dux-label" for="devux-info-text">Texto</label>
+            <textarea id="devux-info-text" class="dux-textarea" placeholder="Cole aqui as configurações, notas ou referências..." required></textarea>
+          </div>
+          <div class="dux-topbar__actions">
+            <button type="submit" class="dux-btn dux-btn--primary">Guardar Informação</button>
+            <button type="button" data-close-info-modal class="dux-btn dux-btn--secondary">Cancelar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </body>
+</html>

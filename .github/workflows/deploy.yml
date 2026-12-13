@@ -12,41 +12,20 @@ concurrency:
 
 jobs:
   ftp-deploy:
-    name: Publicar em dev.qgdopapai.com.br
+    name: Publicar direto em FTP_SERVER_DIR
     runs-on: ubuntu-latest
 
     steps:
       - name: Baixar código do repositório
         uses: actions/checkout@v4
 
-      - name: Preparar pacote limpo para publicação
+      - name: Remover arquivos ocultos temporários locais
         run: |
-          rm -rf _deploy_stage
-          mkdir -p _deploy_stage
+          find . -maxdepth 4 -name ".DS_Store" -delete || true
+          find . -maxdepth 4 -name ".gitkeep" -delete || true
+          rm -rf assets/logs || true
 
-          for page in index.html lobby.html papai.html usuario.html validacao.html miguel.html sophia.html chat.html sala-de-comando.html upload.php; do
-            if [ -f "$page" ]; then
-              cp "$page" _deploy_stage/
-            fi
-          done
-
-          cp -r assets _deploy_stage/assets
-          cp -r core _deploy_stage/core
-          cp -r modulos _deploy_stage/modulos
-
-          # Remove arquivos ocultos/temporários de 0 byte (.gitkeep, .DS_Store, .env*) e pastas vazias
-          # para evitar abertura desnecessária de data sockets e erro 425 no servidor FTP
-          rm -rf _deploy_stage/assets/logs
-          find _deploy_stage -name ".gitkeep" -delete
-          find _deploy_stage -name ".DS_Store" -delete
-          find _deploy_stage -name ".env*" -delete
-          find _deploy_stage -type d -empty -delete
-
-          echo "Arquivos prontos para envio em dev.qgdopapai.com.br:"
-          find _deploy_stage -type f | sort
-          echo "Total de arquivos: $(find _deploy_stage -type f | wc -l)"
-
-      - name: Tentativa 1 — Enviar arquivos via FTPS (sem .gitkeep nem pastas vazias)
+      - name: Tentativa 1 — Deploy direto via FTPS em FTP_SERVER_DIR
         id: ftp_try_1
         continue-on-error: true
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -55,7 +34,7 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          local-dir: ./_deploy_stage/
+          local-dir: ./
           protocol: ftps
           security: loose
           timeout: 300000
@@ -83,11 +62,11 @@ jobs:
             **/vite.config.ts
             **/*.md
 
-      - name: Aguardar antes da tentativa 2
+      - name: Aguardar antes do fallback FTP
         if: steps.ftp_try_1.outcome == 'failure'
         run: sleep 10
 
-      - name: Tentativa 2 — Fallback para FTP padrão (evita recusa TLS 425 no canal de dados)
+      - name: Tentativa 2 — Fallback direto via FTP padrão
         id: ftp_try_2
         if: steps.ftp_try_1.outcome == 'failure'
         continue-on-error: true
@@ -97,7 +76,7 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          local-dir: ./_deploy_stage/
+          local-dir: ./
           protocol: ftp
           timeout: 300000
           log-level: standard
@@ -124,11 +103,11 @@ jobs:
             **/vite.config.ts
             **/*.md
 
-      - name: Aguardar antes da tentativa 3
+      - name: Aguardar antes da tentativa final
         if: steps.ftp_try_1.outcome == 'failure' && steps.ftp_try_2.outcome == 'failure'
         run: sleep 20
 
-      - name: Tentativa 3 — Última tentativa via FTP padrão (log detalhado)
+      - name: Tentativa 3 — Deploy direto via FTP padrão (log detalhado)
         if: steps.ftp_try_1.outcome == 'failure' && steps.ftp_try_2.outcome == 'failure'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -136,7 +115,7 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          local-dir: ./_deploy_stage/
+          local-dir: ./
           protocol: ftp
           timeout: 300000
           log-level: verbose

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mapa do Site — Kit dev_ux/</title>
+    <meta
+      name="description"
+      content="Mapa do site portátil com alternância rápida entre páginas do sistema (public_html) e páginas da pasta dev_ux/."
+    />
+    <link rel="icon" type="image/png" href="../assets/imagens/logo-vertical.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./kit_ux.css" />
+    <script src="./kit_ux.js" defer></script>
+  </head>
+  <body
+    class="devux-body"
+    data-devux-page="mapa-site"
+    data-sistema-id="qgdopapai"
+    data-origem-hub=""
+    data-perfil-master="papai"
+  >
+    <main class="devux-shell">
+      <header class="devux-topbar">
+        <div class="devux-topbar__left">
+          <a href="../index.html" class="dux-btn dux-btn--secondary dux-btn--sm">← Voltar ao Início</a>
+          <div>
+            <h1 class="devux-title">Mapa do Site</h1>
+            <p class="devux-subtitle">Navegação rápida com caminhos 100% relativos</p>
+          </div>
+        </div>
+        <div class="devux-topbar__actions">
+          <button type="button" id="btn-dux-map-toggle" class="dux-btn dux-btn--primary dux-btn--sm">
+            🔄 Alternar para Páginas do dev_ux/
+          </button>
+        </div>
+      </header>
+
+      <section class="dux-card" aria-labelledby="dux-map-mode-title">
+        <div class="dux-card__head">
+          <div>
+            <h2 id="dux-map-mode-title" class="dux-card__title">
+              Páginas Principais do Sistema (public_html / raiz)
+            </h2>
+            <p class="dux-card__desc">
+              Use o botão acima para alternar entre as telas do sistema e as ferramentas da pasta dev_ux/.
+            </p>
+          </div>
+        </div>
+        <div id="dux-map-grid" class="dux-map-grid"></div>
+      </section>
+    </main>
+
+    <nav class="dux-bottom-bar" aria-label="Navegação dev_ux">
+      <div class="dux-bottom-bar__inner">
+        <a href="./validacao_dev.html" class="dux-btn dux-btn--secondary">Validação Dev</a>
+        <a href="./validacao_ux.html" class="dux-btn dux-btn--secondary">Validação UX</a>
+        <a href="./mapa_site.html" class="dux-btn dux-btn--primary is-current">Mapa do Site</a>
+      </div>
+    </nav>
+  </body>
+</html>
